@@ -32,6 +32,8 @@ namespace CatchTheTroublemaker
         [Header("Freeze Ray")]
         [Tooltip("Assets/Sprites/Items/SPR_FreezeRay.png, wired by Setup Scene.")]
         public Sprite freezeRaySprite;
+        [Tooltip("Assets/Sprites/Effects/SPR_FrozenCharacter_IceCube.png, wired by Setup Scene.")]
+        public Sprite frozenSprite;
         // Short-lived visual for the straight shot; rules and timing stay authoritative.
         // The length mirrors CONFIG.freezeRay.length / P2PConfig.FreezeRayLength.
         private const float RayLife = 0.28f;
@@ -89,8 +91,9 @@ namespace CatchTheTroublemaker
         public void Initialize(bool contrast)
         {
             highContrast = contrast;
-            // Setup Scene wires the source PNG directly; Resources is the fallback.
+            // Setup Scene wires the source PNGs directly; Resources is the fallback.
             EnsureFreezeRaySprite();
+            EnsureFrozenSprite();
             if (mapKey.Length > 0) RebuildMap();
         }
 
@@ -238,6 +241,13 @@ namespace CatchTheTroublemaker
             if (sprites != null && sprites.Length > 0) freezeRaySprite = sprites[0];
         }
 
+        private void EnsureFrozenSprite()
+        {
+            if (frozenSprite != null) return;
+            Sprite[] sprites = Resources.LoadAll<Sprite>("CTTFreezeRay/SPR_FrozenCharacter_IceCube");
+            if (sprites != null && sprites.Length > 0) frozenSprite = sprites[0];
+        }
+
         private void UpdateFreezeRay(CTTFreezeRay item)
         {
             if (item == null)
@@ -335,14 +345,8 @@ namespace CatchTheTroublemaker
 
                 view.root.transform.position = TileToWorld(p.x, p.y);
 
-                // A translucent cyan square in front marks a frozen character.
-                if (view.frozen != null)
-                {
-                    view.frozen.SetActive(p.frozen);
-                    if (p.frozen)
-                        view.frozen.transform.localPosition = new Vector3(
-                            p.facingX * 0.45f, -p.facingY * 0.45f, -0.02f);
-                }
+                // The exported ice cube sits directly over the character sprite.
+                if (view.frozen != null) view.frozen.SetActive(p.frozen);
 
                 // A thin white silhouette frame is the only marker for the local player.
                 view.outline.gameObject.SetActive(p.id == followId);
@@ -402,7 +406,7 @@ namespace CatchTheTroublemaker
         /// scale them to a roughly one-tile-high actor; the old square remains the
         /// fallback when a sprite is missing. The white silhouette is the local frame.
         /// </summary>
-        private static void ApplyActorSprite(PlayerView view, Sprite sprite, Color fallback)
+        private void ApplyActorSprite(PlayerView view, Sprite sprite, Color fallback)
         {
             if (view == null || view.body == null || view.outline == null) return;
 
@@ -419,6 +423,31 @@ namespace CatchTheTroublemaker
                 : 1f;
             view.body.transform.localScale = Vector3.one * scale;
             view.outline.transform.localScale = Vector3.one * scale * 1.12f;
+            ApplyFrozenSprite(view);
+        }
+
+        /// <summary>
+        /// Centres the exported ice cube over the actor. The cube is slightly taller
+        /// than the character so it reads as a covering block, not a floating square.
+        /// </summary>
+        private void ApplyFrozenSprite(PlayerView view)
+        {
+            if (view == null || view.frozen == null) return;
+            EnsureFrozenSprite();
+            SpriteRenderer renderer = view.frozen.GetComponent<SpriteRenderer>();
+            if (renderer == null) return;
+
+            bool imported = frozenSprite != null;
+            renderer.sprite = imported ? frozenSprite : CTTDraw.Shape("square");
+            renderer.color = imported ? Color.white : new Color(0.65f, 0.95f, 1f, 0.5f);
+
+            float height = imported ? frozenSprite.bounds.size.y : 0.32f;
+            float scale = imported
+                ? Mathf.Clamp(1.5f / Mathf.Max(0.01f, height * 1.5f), 0.05f, 4f)
+                : 1f;
+            view.frozen.transform.localScale = Vector3.one * scale;
+            Vector2 centre = imported ? (Vector2)frozenSprite.bounds.center * scale : Vector2.zero;
+            view.frozen.transform.localPosition = new Vector3(-centre.x, -centre.y, -0.02f);
         }
 
         /* ----------------------------- camera ----------------------------- */

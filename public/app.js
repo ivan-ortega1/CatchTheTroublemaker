@@ -116,6 +116,7 @@ const dialogueUrl = (id, outcome) => {
 };
 const FALLBACK_FREEZE_ASSETS = {
   sprite: '/items/SPR_FreezeRay.png',
+  frozen: '/effects/SPR_FrozenCharacter_IceCube.png',
   sounds: [
     '/audio/items/FreezeRay/FreezeRay_SFX_01.mp3',
     '/audio/items/FreezeRay/FreezeRay_SFX_02.mp3',
@@ -131,6 +132,16 @@ function freezeRayImage() {
     state.freezeRayImage = img;
   }
   return state.freezeRayImage;
+}
+
+function frozenImage() {
+  const src = state.items?.effects?.frozen || FALLBACK_FREEZE_ASSETS.frozen;
+  if (!state.frozenImage || state.frozenImage.src !== new URL(src, location.href).href) {
+    const img = new Image();
+    img.src = src;
+    state.frozenImage = img;
+  }
+  return state.frozenImage;
 }
 
 function playFreezeRaySound() {
@@ -185,6 +196,7 @@ const state = {
   config: { sprint: { cooldownMs: 6500 } },
   items: null,
   freezeRayImage: null,
+  frozenImage: null,
   freezeSounds: [],
   freezeSoundIndex: 0,
   roles: FALLBACK_ROLES,
@@ -1015,29 +1027,36 @@ function draw(now) {
     }
     ctx.restore();
 
-    // Frozen players carry a translucent ice square just in front of them.
+    // Frozen players are covered by the exported ice-cube sprite.
     if (p.frozen) {
-      const fx = Number(p.facingX) || 0;
-      const fy = Number(p.facingY) || 0;
-      const ix = x + fx * scale * 0.48;
-      const iy = y + fy * scale * 0.48;
-      const half = scale * 0.27;
-      ctx.save();
-      ctx.globalAlpha = 0.48;
-      ctx.fillStyle = '#a5f3fc';
-      ctx.strokeStyle = '#e0faff';
-      ctx.lineWidth = Math.max(1, scale * 0.04);
-      roundRect(ctx, ix - half, iy - half, half * 2, half * 2, scale * 0.05);
-      ctx.fill();
-      ctx.stroke();
-      ctx.globalAlpha = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(ix - half * 0.55, iy - half * 0.55);
-      ctx.lineTo(ix + half * 0.55, iy + half * 0.55);
-      ctx.moveTo(ix + half * 0.55, iy - half * 0.55);
-      ctx.lineTo(ix - half * 0.55, iy + half * 0.55);
-      ctx.stroke();
-      ctx.restore();
+      const img = frozenImage();
+      if (img.complete && img.naturalWidth > 0) {
+        // Centre the cube on the character portrait. Keep its aspect ratio so
+        // the ice does not stretch into the tall character sprite.
+        const target = box || {
+          x: x - size * 0.8, y: y - size * 1.45, w: size * 1.6, h: size * 2.9,
+        };
+        const cx = target.x + target.w / 2;
+        const cy = target.y + target.h / 2;
+        const h = Math.max(target.w * 1.2, target.h * 1.02);
+        const w = h * (img.naturalWidth / img.naturalHeight);
+        ctx.save();
+        ctx.globalAlpha = 0.95;
+        ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+        ctx.restore();
+      } else {
+        // Last-resort marker while the PNG is still loading.
+        ctx.save();
+        ctx.globalAlpha = 0.48;
+        ctx.fillStyle = '#a5f3fc';
+        ctx.strokeStyle = '#e0faff';
+        ctx.lineWidth = Math.max(1, scale * 0.04);
+        roundRect(ctx, x - scale * 0.42, y - scale * 1.1,
+          scale * 0.84, scale * 2.2, scale * 0.08);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     if (p.hasFreezeRay) {

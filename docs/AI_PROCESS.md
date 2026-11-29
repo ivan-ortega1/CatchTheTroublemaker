@@ -698,25 +698,27 @@ la pausa existent continua congelant temporitzadors i desbloquejos.
   quan el tenen a 4,5 caselles i amb línia directa. Un jugador congelat no es pot
   moure ni disparar, i es descongela sol amb el rellotge de partida (congelat
   també en pausa).
-- `GET /api/config` publica `config.freezeRay` i el manifest `items.freezeRay`;
-  el servidor serveix `SPR_FreezeRay.png` i els dos MP3 des de `/items/` i
-  `/audio/items/`.
+- `GET /api/config` publica `config.freezeRay`, el manifest `items.freezeRay` i
+  `effects.frozen`; el servidor serveix `SPR_FreezeRay.png`, el cub de gel i els
+  dos MP3 des de `/items/`, `/effects/` i `/audio/items/`.
 - Navegador: `F` i el botó tàctil `FREEZE` envien `use`; el canvas dibuixa
-  l'objecte amb el sprite exportat, el raig, el quadrat cian translúcid i l'estat
-  al HUD. Els dos clips es alternen a cada tret.
+  l'objecte amb el sprite exportat, el raig i l'estat al HUD. Quan un personatge
+  està congelat, `SPR_FrozenCharacter_IceCube.png` es dibuixa a sobre del seu
+  retrat. Els dos clips es alternen a cada tret.
 - Unity: `PlayerController`/`UIManager` capturen `F` i el botó, `GameManager`
   conserva l'intent fins al següent POST (o el passa al lockstep P2P), neteja
   l'input en pausa/grounded i deduplica esdeveniments. `BoardRenderer` mostra
-  l'objecte, el quadrat davant del personatge i un feix que s'esfuma.
+  l'objecte, el cub de gel centrat sobre el personatge i un feix que s'esfuma.
 - Els fitxers exactes exportats són còpies byte a byte a
-  `Resources/CTTFreezeRay/SPR_FreezeRay.png` i als dos MP3, així qualsevol *build*
-  els carrega sense dependre de què s'hagi executat l'editor. *Setup Scene* també
-  pot assignar directament el sub-sprite d'`Assets/Sprites/Items/SPR_FreezeRay.png`
-  i els clips d'`Assets/Audio/Items/FreezeRay`. El sprite s'escala a ~1,25 caselles
-  i se centra malgrat el pivot (0,0) de la imatge original.
+  `Resources/CTTFreezeRay/SPR_FreezeRay.png`,
+  `Resources/CTTFreezeRay/SPR_FrozenCharacter_IceCube.png` i als dos MP3, així
+  qualsevol *build* els carrega sense dependre de què s'hagi executat l'editor.
+  *Setup Scene* també pot assignar directament els sub-sprites d'Items/Effects i
+  els clips d'`Assets/Audio/Items/FreezeRay`. El cub s'escala una mica més que
+  l'actor i se centra malgrat el pivot (0,0) de la imatge original.
 - `CttSfx.PlayFreezeRay()` tria a l'atzar entre `FreezeRay_SFX_01.mp3` i
   `FreezeRay_SFX_02.mp3`, evitant repetir el mateix clip dues vegades seguides.
-  El quadrat cian només apareix si el sprite real no s'ha pogut carregar.
+  El marc cian de resguard només apareix si el sprite real no s'ha pogut carregar.
 
 ### Verificació
 
@@ -726,5 +728,5 @@ la pausa existent continua congelant temporitzadors i desbloquejos.
   la reaparició després del tret, bots que recullen l'objecte i bots que
   disparen contra el seu pare/fill, i rutes d'assets/config a l'API.
 - Roslyn d'Unity 6: **0 errors**.
-- E2E de navegador: sprite i `FreezeRay_SFX_01.mp3` carregats amb HTTP 200,
-  recollida i tret amb `F` sense errors de consola.
+- E2E de navegador: sprite, cub de gel i `FreezeRay_SFX_01.mp3` carregats amb
+  HTTP 200, recollida i tret amb `F` sense errors de consola.

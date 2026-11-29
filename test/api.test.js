@@ -52,10 +52,14 @@ test('health and config endpoints describe the running game', async () => {
   assert.equal(config.data.config.freezeRay.freezeMs, 3000);
   assert.match(config.data.items.freezeRay.sprite, /^\/items\//);
   assert.equal(config.data.items.freezeRay.sounds.length, 2);
+  assert.match(config.data.effects.frozen, /^\/effects\//);
 
   const raySprite = await fetch(BASE + config.data.items.freezeRay.sprite);
   assert.equal(raySprite.status, 200);
   assert.match(raySprite.headers.get('content-type') || '', /image\/png/);
+  const frozenSprite = await fetch(BASE + config.data.effects.frozen);
+  assert.equal(frozenSprite.status, 200);
+  assert.match(frozenSprite.headers.get('content-type') || '', /image\/png/);
   for (const sound of config.data.items.freezeRay.sounds) {
     const res = await fetch(BASE + sound);
     assert.equal(res.status, 200);

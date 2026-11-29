@@ -29,6 +29,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const CHARACTER_ROOT = path.join(ROOT, 'Assets', 'Sprites', 'Characters', 'Troublemakers');
 const DIALOGUE_ROOT = path.join(ROOT, 'Assets', 'Audio', 'Dialogue');
 const ITEM_SPRITE_ROOT = path.join(ROOT, 'Assets', 'Sprites', 'Items');
+const EFFECT_SPRITE_ROOT = path.join(ROOT, 'Assets', 'Sprites', 'Effects');
 const ITEM_AUDIO_ROOT = path.join(ROOT, 'Assets', 'Audio', 'Items');
 const FALLBACK_FAMILIES = ['ClassicCaillou', 'EmilyAnderson', 'JonathanJohnson', 'LittleBill'];
 
@@ -163,12 +164,14 @@ function serveStatic(res, pathname) {
   const isCharacter = pathname.startsWith('/characters/');
   const isDialogue = pathname.startsWith('/dialogue/');
   const isItemSprite = pathname.startsWith('/items/');
+  const isEffectSprite = pathname.startsWith('/effects/');
   const isItemAudio = pathname.startsWith('/audio/items/');
   const base = isCharacter
     ? path.join(ROOT, 'Assets', 'Sprites', 'Characters')
     : isDialogue ? DIALOGUE_ROOT
       : isItemSprite ? ITEM_SPRITE_ROOT
-        : isItemAudio ? ITEM_AUDIO_ROOT : PUBLIC_DIR;
+        : isEffectSprite ? EFFECT_SPRITE_ROOT
+          : isItemAudio ? ITEM_AUDIO_ROOT : PUBLIC_DIR;
   const relative = pathname === '/'
     ? 'index.html'
     : isCharacter
@@ -177,9 +180,11 @@ function serveStatic(res, pathname) {
         ? pathname.replace(/^\/+dialogue\//, '')
         : isItemSprite
           ? pathname.replace(/^\/+items\//, '')
-          : isItemAudio
-            ? pathname.replace(/^\/+audio\/items\//, '')
-            : pathname.replace(/^\/+/, '');
+          : isEffectSprite
+            ? pathname.replace(/^\/+effects\//, '')
+            : isItemAudio
+              ? pathname.replace(/^\/+audio\/items\//, '')
+              : pathname.replace(/^\/+/, '');
   const target = path.resolve(base, relative);
   const rootFile = path.join(PUBLIC_DIR, 'index.html');
   if (!target.startsWith(base + path.sep) && target !== rootFile) {
@@ -322,6 +327,9 @@ async function handleApi(req, res, parts, url) {
             '/audio/items/FreezeRay/FreezeRay_SFX_02.mp3',
           ],
         },
+      },
+      effects: {
+        frozen: '/effects/SPR_FrozenCharacter_IceCube.png',
       },
     });
     return true;

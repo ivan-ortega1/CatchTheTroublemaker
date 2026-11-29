@@ -81,14 +81,15 @@ namespace CatchTheTroublemaker.Editor
             if (manager.hoverClip == null || manager.pressClip == null || manager.coinClip == null)
                 Debug.LogWarning("[CTT] Some SFX clips are missing in Assets/Audio/Sound.");
 
-            // Point the in-game item and its alternating shots at the exact exported
-            // files. Resources copies stay only as a fallback for hand-built scenes.
+            // Point the in-game item, ice overlay and alternating shots at the exact
+            // exported files. Resources copies stay only as a fallback for hand-built scenes.
             board.freezeRaySprite = CTTFreezeRayCatalogBuilder.LoadSprite();
+            board.frozenSprite = CTTFreezeRayCatalogBuilder.LoadFrozenSprite();
             manager.freezeClips = CTTFreezeRayCatalogBuilder.LoadClips();
-            if (board.freezeRaySprite == null || manager.freezeClips == null ||
-                manager.freezeClips.Length != 2 || manager.freezeClips[0] == null ||
-                manager.freezeClips[1] == null)
-                Debug.LogWarning("[CTT] Freeze Ray sprite or one of its two SFX clips is missing.");
+            if (board.freezeRaySprite == null || board.frozenSprite == null ||
+                manager.freezeClips == null || manager.freezeClips.Length != 2 ||
+                manager.freezeClips[0] == null || manager.freezeClips[1] == null)
+                Debug.LogWarning("[CTT] Freeze Ray sprite, ice cube or one of its two SFX clips is missing.");
 
             EditorUtility.SetDirty(manager);
             EditorUtility.SetDirty(board);
