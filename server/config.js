@@ -58,6 +58,10 @@ export const CONFIG = {
     hitRadius: 0.55,
     wallStep: 0.12,
     freezeMs: 3000,
+    // Bots walk to a floor pickup within this range (tiles).
+    botSeekRadius: 6,
+    // Bots only spend the item on their own family target this close (tiles).
+    botUseRange: 4.5,
   },
 
   maxEvents: 24,

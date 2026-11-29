@@ -330,3 +330,75 @@ test('pause keeps Freeze Ray timers frozen with the match clock', () => {
   assert.equal(shown.frozenIn, 2900);
   assert.equal(snap.freezeRay, null);
 });
+
+test('firing restarts the full Freeze Ray respawn window', () => {
+  const match = allHumanMatch('TFR5');
+  match.coins = [];
+  const shooter = match.getPlayer('p-fatherA');
+  shooter.hasFreezeRay = true;
+  shooter.facingX = 1; shooter.facingY = 0;
+  match.nextFreezeRayAt = NOW - 1; // would already be spawning if it had not fired
+
+  match.setInput(shooter.id, { dx: 1, dy: 0, sprint: false, use: true }, NOW);
+  assert.equal(shooter.hasFreezeRay, false, 'the shot consumes the item');
+  const delay = match.nextFreezeRayAt - NOW;
+  assert.ok(delay >= CONFIG.freezeRay.respawnMinMs && delay <= CONFIG.freezeRay.respawnMaxMs,
+    `respawn delay ${delay}ms must be a fresh 12-22s window after the shot`);
+  assert.equal(match.freezeRay, null, 'no duplicate appears while the fresh window runs');
+
+  match.tick(NOW + CONFIG.freezeRay.respawnMaxMs, 0.05);
+  assert.ok(match.freezeRay, 'the next pickup appears once the fresh window ends');
+});
+
+test('bots walk to a nearby Freeze Ray and pick it up', () => {
+  const match = new Match({ id: 'TFR6', seed: 11, humans: [], now: NOW });
+  match.coins = [];
+  match.nextFreezeRayAt = NOW + 1_000_000;
+  const bot = match.getPlayer('bot-fatherA-TFR6');
+  bot.x = 3.5; bot.y = 3.5;
+  bot.nextThink = 0;
+  match.freezeRay = { x: 4.5, y: 3.5 };
+
+  match.tick(NOW, 0.05);
+  match.tick(NOW + 50, 0.05);
+  assert.equal(bot.hasFreezeRay, true, 'a bot within seek range collects the floor item');
+  assert.equal(match.freezeRay, null);
+});
+
+test('bots fire the Freeze Ray at their own family target when it is close', () => {
+  function stage(shooterId, targetId, id) {
+    const match = new Match({ id, seed: 11, humans: [], now: NOW });
+    match.coins = [];
+    match.nextFreezeRayAt = NOW + 1_000_000;
+    const shooter = match.getPlayer(shooterId);
+    const target = match.getPlayer(targetId);
+    for (const p of match.players) {
+      if (p !== shooter && p !== target) p.eliminated = true;
+    }
+    shooter.x = 10.5; shooter.y = 10.5;
+    shooter.hasFreezeRay = true;
+    shooter.frozenUntil = 0;
+    shooter.respawnAt = 0;
+    shooter.nextThink = 0;
+    target.x = 13.5; target.y = 10.5;
+    target.eliminated = false;
+    target.respawnAt = 0;
+    target.frozenUntil = 0;
+    // Open a straight three-tile lane so the bot has a clear shot.
+    for (let c = 10; c <= 13; c++) match.map.tiles[10 * match.map.cols + c] = 0;
+    return { match, shooter, target };
+  }
+
+  const parentShot = stage('bot-fatherA-TFR7', 'bot-troublemakerA-TFR7', 'TFR7');
+  parentShot.match.tick(NOW, 0.05);
+  assert.equal(parentShot.shooter.hasFreezeRay, false, 'the parent bot spends the item');
+  assert.ok(parentShot.target.frozenUntil > NOW, 'the parent freezes its own child');
+
+  const childShot = stage('bot-troublemakerB-TFR8', 'bot-fatherB-TFR8', 'TFR8');
+  childShot.match.tick(NOW, 0.05);
+  assert.equal(childShot.shooter.hasFreezeRay, false, 'the troublemaker bot spends the item');
+  assert.ok(childShot.target.frozenUntil > NOW, 'the troublemaker freezes its own parent');
+
+  const events = childShot.match.drainEvents();
+  assert.ok(events.some((e) => e.type === 'freezeRay' && e.id === childShot.shooter.id));
+});

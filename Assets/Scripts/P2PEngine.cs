@@ -49,6 +49,8 @@ namespace CatchTheTroublemaker
         public const float FreezeRayHitRadius = 0.55f;
         public const float FreezeRayWallStep = 0.12f;
         public const int FreezeRayFreezeMs = 3000;
+        public const float FreezeRayBotSeekRadius = 6f;
+        public const float FreezeRayBotUseRange = 4.5f;
         public const int MaxEvents = 24;
 
         public static string[] RoleOrder => CTTConfig.RoleOrder;
@@ -530,19 +532,27 @@ namespace CatchTheTroublemaker
             }
             events.Add("freezeRay|" + shooter.id + "|" + shooter.x + "|" + shooter.y + "|"
                        + Round2(dx) + "|" + Round2(dy) + "|" + hits + "|" + now);
+            // Restart the full respawn window from the shot, not from the pickup.
+            ScheduleFreezeRay(now);
             return true;
         }
 
+        /// <summary>
+        /// Bots save the item for their own family match-up: a parent wants the child
+        /// it can catch, and a troublemaker wants the parent that can catch it.
+        /// </summary>
         private void BotUseFreezeRay(Player bot, long now)
         {
-            if (!bot.hasFreezeRay || now < bot.frozenUntil) return;
+            if (!bot.hasFreezeRay || bot.eliminated || now < bot.frozenUntil || now < bot.respawnAt) return;
+            string wantedTeam = bot.team == "parents" ? "troublemakers" : "parents";
             Player best = null;
             float bestDist = float.PositiveInfinity;
             foreach (Player p in players)
             {
-                if (p.team == bot.team || p.eliminated || now < p.respawnAt) continue;
+                if (p.team != wantedTeam || p.family != bot.family) continue;
+                if (p.eliminated || now < p.respawnAt) continue;
                 float dist = Dist(bot.x, bot.y, p.x, p.y);
-                if (dist > P2PConfig.FreezeRayLength || dist >= bestDist) continue;
+                if (dist > P2PConfig.FreezeRayBotUseRange || dist >= bestDist) continue;
                 float dx = (p.x - bot.x) / Mathf.Max(0.001f, dist);
                 float dy = (p.y - bot.y) / Mathf.Max(0.001f, dist);
                 if (!RayClear(map, bot.x, bot.y, dx, dy, dist)) continue;
@@ -619,6 +629,16 @@ namespace CatchTheTroublemaker
         {
             if (now < p.nextThink || now < p.frozenUntil) return;
             p.nextThink = now + 300 + (int)(Rand() * 180);
+
+            // A bot that is near a floor pickup goes for it instead of its usual route.
+            if (freezeRay != null && !p.hasFreezeRay && !p.eliminated && now >= p.respawnAt &&
+                Dist(freezeRay.x, freezeRay.y, p.x, p.y) <= P2PConfig.FreezeRayBotSeekRadius)
+            {
+                Vector2 step = FirstStepTo(p, new Vector2(freezeRay.x, freezeRay.y));
+                p.intentX = step.x;
+                p.intentY = step.y;
+                return;
+            }
 
             if (p.team == "parents")
             {

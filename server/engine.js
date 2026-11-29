@@ -370,18 +370,26 @@ export class Match {
         x: target.x, y: target.y, value: CONFIG.freezeRay.freezeMs, now,
       });
     }
+    // Restart the full respawn window from the shot, not from the earlier pickup.
+    this.scheduleFreezeRay(now);
     return true;
   }
 
-  /** Bots only spend the item when an opponent is actually in a clear line. */
+  /**
+   * Bots save the item for their own family match-up: a parent wants the child it
+   * can catch, and a troublemaker wants the parent that can catch it. The target
+   * must be close and in a clear line, so bots do not waste shots across the map.
+   */
   botUseFreezeRay(bot, now) {
-    if (!bot.hasFreezeRay || now < bot.frozenUntil) return;
+    if (!bot.hasFreezeRay || bot.eliminated || now < bot.frozenUntil || now < bot.respawnAt) return;
+    const wantedTeam = bot.team === 'parents' ? 'troublemakers' : 'parents';
     let best = null;
     let bestDist = Infinity;
     for (const p of this.players) {
-      if (p.team === bot.team || p.eliminated || now < p.respawnAt) continue;
+      if (p.team !== wantedTeam || p.family !== bot.family) continue;
+      if (p.eliminated || now < p.respawnAt) continue;
       const dist = Math.hypot(p.x - bot.x, p.y - bot.y);
-      if (dist > CONFIG.freezeRay.length || dist >= bestDist) continue;
+      if (dist > CONFIG.freezeRay.botUseRange || dist >= bestDist) continue;
       const dx = (p.x - bot.x) / (dist || 1);
       const dy = (p.y - bot.y) / (dist || 1);
       if (!rayClear(this.map, bot.x, bot.y, dx, dy, dist)) continue;
@@ -389,9 +397,7 @@ export class Match {
       bestDist = dist;
     }
     if (!best) return;
-    const dx = best.x - bot.x;
-    const dy = best.y - bot.y;
-    this.fireFreezeRay(bot, now, dx, dy);
+    this.fireFreezeRay(bot, now, best.x - bot.x, best.y - bot.y);
   }
 
   getPlayer(playerId) {
@@ -467,6 +473,14 @@ export class Match {
   thinkBot(p, now) {
     if (now < p.nextThink || now < p.frozenUntil) return;
     p.nextThink = now + 300 + Math.floor(this.rand() * 180);
+
+    // A bot that is near a floor pickup goes for it instead of its usual route.
+    if (this.freezeRay && !p.hasFreezeRay && !p.eliminated && now >= p.respawnAt &&
+        Math.hypot(this.freezeRay.x - p.x, this.freezeRay.y - p.y)
+          <= CONFIG.freezeRay.botSeekRadius) {
+      p.intent = firstStep(this.map, p, this.freezeRay);
+      return;
+    }
 
     if (p.team === 'parents') {
       const child = this.players.find((q) =>
