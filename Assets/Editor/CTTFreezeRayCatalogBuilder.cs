@@ -10,14 +10,36 @@ namespace CatchTheTroublemaker.Editor
     /// </summary>
     public static class CTTFreezeRayCatalogBuilder
     {
-        private const string SpriteSource = "Assets/Sprites/Items/SPR_FreezeRay.png";
-        private const string AudioSourceFolder = "Assets/Audio/Items/FreezeRay";
+        public const string SpriteSource = "Assets/Sprites/Items/SPR_FreezeRay.png";
+        public const string AudioSourceFolder = "Assets/Audio/Items/FreezeRay";
         private const string ResourceFolder = "Assets/Resources/CTTFreezeRay";
-        private static readonly string[] Sounds =
+        public static readonly string[] Sounds =
         {
             "FreezeRay_SFX_01.mp3",
             "FreezeRay_SFX_02.mp3",
         };
+
+        /// <summary>The PNG is imported as a sliced sprite, so pick its first sub-sprite.</summary>
+        public static Sprite LoadSprite()
+        {
+            foreach (UnityEngine.Object asset in AssetDatabase.LoadAllAssetsAtPath(SpriteSource))
+                if (asset is Sprite sprite) return sprite;
+            Debug.LogWarning("[CTT] No sprite found in " + SpriteSource);
+            return null;
+        }
+
+        /// <summary>The two exported clips, in the order they should alternate.</summary>
+        public static AudioClip[] LoadClips()
+        {
+            var clips = new AudioClip[Sounds.Length];
+            for (int i = 0; i < Sounds.Length; i++)
+            {
+                string path = AudioSourceFolder + "/" + Sounds[i];
+                clips[i] = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                if (clips[i] == null) Debug.LogWarning("[CTT] Missing Freeze Ray SFX: " + path);
+            }
+            return clips;
+        }
 
         [MenuItem("Tools/Catch the Troublemaker/Rebuild Freeze Ray Assets")]
         public static void Rebuild()

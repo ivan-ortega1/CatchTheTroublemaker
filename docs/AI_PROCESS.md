@@ -704,9 +704,13 @@ la pausa existent continua congelant temporitzadors i desbloquejos.
   conserva l'intent fins al següent POST (o el passa al lockstep P2P), neteja
   l'input en pausa/grounded i deduplica esdeveniments. `BoardRenderer` mostra
   l'objecte, el quadrat davant del personatge i un feix que s'esfuma.
-- `CTTFreezeRayCatalogBuilder` copia el PNG i els dos MP3 a `Resources/CTTFreezeRay`
-  (menú *Tools* i també des de *Setup Scene*), perquè Unity no pot llegir `Assets/**`
-  en temps d'execució. El sprite té un quadrat de fallback si la còpia falta.
+- *Setup Scene* assigna directament a `BoardRenderer.freezeRaySprite` el sub-sprite
+  d'`Assets/Sprites/Items/SPR_FreezeRay.png` i a `GameManager.freezeClips` els dos
+  clips d'`Assets/Audio/Items/FreezeRay` en ordre (`SFX_01`, `SFX_02`), així el joc
+  fa servir exactament els fitxers exportats i `CttSfx` alterna entre ells.
+  `CTTFreezeRayCatalogBuilder` a més copia el PNG i els MP3 a
+  `Resources/CTTFreezeRay` com a *fallback* per a escenes fetes a mà; si la còpia
+  falta, el sprite mostra un quadrat de resguard.
 
 ### Verificació
 

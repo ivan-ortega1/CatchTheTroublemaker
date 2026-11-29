@@ -28,7 +28,10 @@ namespace CatchTheTroublemaker
         private readonly List<SpriteRenderer> coinViews = new List<SpriteRenderer>();
         private readonly Dictionary<string, PlayerView> players = new Dictionary<string, PlayerView>();
         private SpriteRenderer freezeRayView;
-        private Sprite freezeRaySprite;
+
+        [Header("Freeze Ray")]
+        [Tooltip("Assets/Sprites/Items/SPR_FreezeRay.png, wired by Setup Scene.")]
+        public Sprite freezeRaySprite;
         // Short-lived visual for the straight shot; rules and timing stay authoritative.
         // The length mirrors CONFIG.freezeRay.length / P2PConfig.FreezeRayLength.
         private const float RayLife = 0.28f;
@@ -86,10 +89,13 @@ namespace CatchTheTroublemaker
         public void Initialize(bool contrast)
         {
             highContrast = contrast;
-            // The exported PNG is sliced, so load every Sprite sub-asset and use the
-            // first one. The editor builder copies it under Resources.
-            Sprite[] sprites = Resources.LoadAll<Sprite>("CTTFreezeRay/SPR_FreezeRay");
-            if (sprites != null && sprites.Length > 0) freezeRaySprite = sprites[0];
+            // Setup Scene wires the source PNG directly. Older/hand-built scenes keep
+            // working through the Resources mirror created by the editor builder.
+            if (freezeRaySprite == null)
+            {
+                Sprite[] sprites = Resources.LoadAll<Sprite>("CTTFreezeRay/SPR_FreezeRay");
+                if (sprites != null && sprites.Length > 0) freezeRaySprite = sprites[0];
+            }
             if (mapKey.Length > 0) RebuildMap();
         }
 

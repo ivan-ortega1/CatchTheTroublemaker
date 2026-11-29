@@ -88,9 +88,13 @@ namespace CatchTheTroublemaker
                 else if (source.name == "MatchMusic") matchMusic = source;
             }
 
-            // SFX is created at runtime; GameManager owns the clip references.
-            if (freezeClips == null || freezeClips.Length == 0)
-                freezeClips = Resources.LoadAll<AudioClip>("CTTFreezeRay");
+            // SFX is created at runtime; GameManager owns the clip references. Setup
+            // Scene wires the two source files directly; Resources is the fallback.
+            bool clipsReady = freezeClips != null && freezeClips.Length > 0;
+            if (clipsReady)
+                foreach (AudioClip clip in freezeClips)
+                    if (clip == null) { clipsReady = false; break; }
+            if (!clipsReady) freezeClips = Resources.LoadAll<AudioClip>("CTTFreezeRay");
             CttSfx sfx = GetComponent<CttSfx>();
             if (sfx == null) sfx = gameObject.AddComponent<CttSfx>();
             sfx.Configure(hoverClip, pressClip, coinClip, freezeClips);
