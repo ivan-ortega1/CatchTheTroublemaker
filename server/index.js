@@ -28,6 +28,8 @@ const PORT = Number(process.env.PORT) || 3000;
 // only needs their names; the sprites themselves are served straight from disk.
 const CHARACTER_ROOT = path.join(ROOT, 'Assets', 'Sprites', 'Characters', 'Troublemakers');
 const DIALOGUE_ROOT = path.join(ROOT, 'Assets', 'Audio', 'Dialogue');
+const ITEM_SPRITE_ROOT = path.join(ROOT, 'Assets', 'Sprites', 'Items');
+const ITEM_AUDIO_ROOT = path.join(ROOT, 'Assets', 'Audio', 'Items');
 const FALLBACK_FAMILIES = ['ClassicCaillou', 'EmilyAnderson', 'JonathanJohnson', 'LittleBill'];
 
 function discoverFamilies() {
@@ -160,16 +162,24 @@ function readBody(req) {
 function serveStatic(res, pathname) {
   const isCharacter = pathname.startsWith('/characters/');
   const isDialogue = pathname.startsWith('/dialogue/');
+  const isItemSprite = pathname.startsWith('/items/');
+  const isItemAudio = pathname.startsWith('/audio/items/');
   const base = isCharacter
     ? path.join(ROOT, 'Assets', 'Sprites', 'Characters')
-    : isDialogue ? DIALOGUE_ROOT : PUBLIC_DIR;
+    : isDialogue ? DIALOGUE_ROOT
+      : isItemSprite ? ITEM_SPRITE_ROOT
+        : isItemAudio ? ITEM_AUDIO_ROOT : PUBLIC_DIR;
   const relative = pathname === '/'
     ? 'index.html'
     : isCharacter
       ? pathname.replace(/^\/+characters\//, '')
       : isDialogue
         ? pathname.replace(/^\/+dialogue\//, '')
-        : pathname.replace(/^\/+/, '');
+        : isItemSprite
+          ? pathname.replace(/^\/+items\//, '')
+          : isItemAudio
+            ? pathname.replace(/^\/+audio\/items\//, '')
+            : pathname.replace(/^\/+/, '');
   const target = path.resolve(base, relative);
   const rootFile = path.join(PUBLIC_DIR, 'index.html');
   if (!target.startsWith(base + path.sep) && target !== rootFile) {
@@ -304,6 +314,15 @@ async function handleApi(req, res, parts, url) {
   if (resource === 'config' && method === 'GET') {
     sendJSON(res, 200, {
       config: CONFIG, roles: ROLES, roleOrder: ROLE_ORDER, families: familyConfig(),
+      items: {
+        freezeRay: {
+          sprite: '/items/SPR_FreezeRay.png',
+          sounds: [
+            '/audio/items/FreezeRay/FreezeRay_SFX_01.mp3',
+            '/audio/items/FreezeRay/FreezeRay_SFX_02.mp3',
+          ],
+        },
+      },
     });
     return true;
   }

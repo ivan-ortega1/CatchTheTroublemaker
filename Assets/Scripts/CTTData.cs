@@ -29,6 +29,13 @@ namespace CatchTheTroublemaker
     }
 
     [Serializable]
+    public class CTTFreezeRay
+    {
+        public float x;
+        public float y;
+    }
+
+    [Serializable]
     public class CTTPlayer
     {
         public string id;
@@ -47,6 +54,11 @@ namespace CatchTheTroublemaker
         public bool grace;
         public float sprintIn;
         public bool sprinting;
+        public bool hasFreezeRay;
+        public bool frozen;
+        public float frozenIn;
+        public float facingX;
+        public float facingY;
         public bool isBot;
         public bool connected;
     }
@@ -130,6 +142,10 @@ namespace CatchTheTroublemaker
         public float y;
         public string winnerTeam;
         public string winnerId;
+        public string by;
+        public float facingX;
+        public float facingY;
+        public int value;
         public long now;
     }
 
@@ -143,6 +159,7 @@ namespace CatchTheTroublemaker
         public long remainingMs;
         public int goal;
         public CTTCoin[] coins;
+        public CTTFreezeRay freezeRay;
         public CTTPlayer[] players;
         public CTTEvent[] events;
         public CTTResult result;
@@ -224,5 +241,6 @@ namespace CatchTheTroublemaker
         public int dx;
         public int dy;
         public bool sprint;
+        public bool use;
     }
 }

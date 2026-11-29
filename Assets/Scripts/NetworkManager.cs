@@ -132,10 +132,10 @@ namespace CatchTheTroublemaker
                 }, fail);
         }
 
-        public void SendInput(string code, string id, int dx, int dy, bool sprint)
+        public void SendInput(string code, string id, int dx, int dy, bool sprint, bool use = false)
         {
             Api.Post("/api/rooms/" + code + "/input",
-                new CTTInputRequest { playerId = id, dx = dx, dy = dy, sprint = sprint },
+                new CTTInputRequest { playerId = id, dx = dx, dy = dy, sprint = sprint, use = use },
                 _ => { }, _ => { });
         }
 

@@ -49,6 +49,18 @@ test('health and config endpoints describe the running game', async () => {
   const config = await api('GET', '/api/config');
   assert.equal(config.status, 200);
   assert.equal(config.data.roleOrder.length, 6);
+  assert.equal(config.data.config.freezeRay.freezeMs, 3000);
+  assert.match(config.data.items.freezeRay.sprite, /^\/items\//);
+  assert.equal(config.data.items.freezeRay.sounds.length, 2);
+
+  const raySprite = await fetch(BASE + config.data.items.freezeRay.sprite);
+  assert.equal(raySprite.status, 200);
+  assert.match(raySprite.headers.get('content-type') || '', /image\/png/);
+  for (const sound of config.data.items.freezeRay.sounds) {
+    const res = await fetch(BASE + sound);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type') || '', /audio\//);
+  }
 });
 
 test('host picks two distinct families and the start endpoint enforces it', async () => {
@@ -153,9 +165,17 @@ test('state and result endpoints expose the authoritative match', async () => {
   assert.ok(state.data.coins.length > 0);
 
   const input = await api('POST', `/api/rooms/${code}/input`, {
-    playerId, dx: 1, dy: 0, sprint: false,
+    playerId, dx: 1, dy: 0, sprint: false, use: true,
   });
   assert.equal(input.status, 200);
+
+  const afterInput = await api('GET', `/api/rooms/${code}/state`);
+  const me = afterInput.data.players.find((p) => p.id === playerId);
+  assert.equal(typeof me.hasFreezeRay, 'boolean');
+  assert.equal(typeof me.frozen, 'boolean');
+  assert.equal(typeof me.frozenIn, 'number');
+  assert.equal(typeof me.facingX, 'number');
+  assert.equal('freezeRay' in afterInput.data, true);
 
   const result = await api('GET', `/api/rooms/${code}/result`);
   assert.equal(result.data.finished, false);

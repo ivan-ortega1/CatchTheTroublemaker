@@ -38,6 +38,17 @@ namespace CatchTheTroublemaker
         public const int SprintDurationMs = 1400;
         public const int SprintCooldownMs = 7000;
         public const int ConfiscateCooldownMs = 900;
+
+        // Mirrors CONFIG.freezeRay in server/config.js.
+        public const int FreezeRayFirstSpawnMinMs = 8000;
+        public const int FreezeRayFirstSpawnMaxMs = 14000;
+        public const int FreezeRayRespawnMinMs = 12000;
+        public const int FreezeRayRespawnMaxMs = 22000;
+        public const float FreezeRayPickupRadius = 0.65f;
+        public const float FreezeRayLength = 7.5f;
+        public const float FreezeRayHitRadius = 0.55f;
+        public const float FreezeRayWallStep = 0.12f;
+        public const int FreezeRayFreezeMs = 3000;
         public const int MaxEvents = 24;
 
         public static string[] RoleOrder => CTTConfig.RoleOrder;
@@ -100,6 +111,9 @@ namespace CatchTheTroublemaker
             public int coins, lives;
             public bool eliminated;
             public long respawnAt, graceUntil, nextConfiscateAt, nextThink;
+            public long frozenUntil;
+            public float facingX, facingY;
+            public bool hasFreezeRay, useHeld;
             public bool connected = true;
         }
 
@@ -128,6 +142,9 @@ namespace CatchTheTroublemaker
         private readonly List<int> spawnable = new List<int>();
         private readonly List<string> events = new List<string>();
         private uint rng;
+        private uint itemRng;
+        private CTTFreezeRay freezeRay;
+        private long nextFreezeRayAt;
         private int nextCoinId = 1;
         private string status = "playing";
         private long startedAt, endsAt;
@@ -159,6 +176,8 @@ namespace CatchTheTroublemaker
         {
             map = GenerateMap(seed);
             rng = seed ^ 0x9e3779b9u;
+            itemRng = seed ^ 0x51f0e7a3u;
+            ScheduleFreezeRay(now, true);
 
             foreach (P2PHuman human in humans) players.Add(MakePlayer(human));
             foreach (string role in P2PConfig.RoleOrder)
@@ -200,6 +219,10 @@ namespace CatchTheTroublemaker
         {
             Vector2 spawn = P2PConfig.SpawnFor(human.role);
             string team = P2PConfig.TeamOf(human.role);
+            float faceX = P2PConfig.Cols * 0.5f - spawn.x;
+            float faceY = P2PConfig.Rows * 0.5f - spawn.y;
+            float faceLen = Mathf.Sqrt(faceX * faceX + faceY * faceY);
+            if (faceLen < 0.001f) { faceX = 1f; faceY = 0f; faceLen = 1f; }
             return new Player
             {
                 id = human.id,
@@ -211,6 +234,8 @@ namespace CatchTheTroublemaker
                 shape = "square",
                 isBot = human.id != null && human.id.StartsWith("bot-", StringComparison.Ordinal),
                 x = spawn.x, y = spawn.y,
+                facingX = faceX / faceLen,
+                facingY = faceY / faceLen,
                 lives = team == "troublemakers" ? P2PConfig.LivesPerTroublemaker : 0,
                 connected = !(human.id != null && human.id.StartsWith("bot-", StringComparison.Ordinal)),
             };
@@ -421,16 +446,138 @@ namespace CatchTheTroublemaker
         private static float Dist(float ax, float ay, float bx, float by) =>
             Mathf.Sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
 
+        private static bool RayClear(Map map, float x, float y, float dx, float dy, float limit)
+        {
+            for (float t = P2PConfig.FreezeRayWallStep; t <= limit; t += P2PConfig.FreezeRayWallStep)
+                if (IsWall(map, Mathf.FloorToInt(x + dx * t), Mathf.FloorToInt(y + dy * t)))
+                    return false;
+            return true;
+        }
+
+        private void ScheduleFreezeRay(long now, bool first = false)
+        {
+            long min = first ? P2PConfig.FreezeRayFirstSpawnMinMs : P2PConfig.FreezeRayRespawnMinMs;
+            long max = first ? P2PConfig.FreezeRayFirstSpawnMaxMs : P2PConfig.FreezeRayRespawnMaxMs;
+            nextFreezeRayAt = now + min + (long)(RandStatic(ref itemRng) * (max - min));
+        }
+
+        private void SpawnFreezeRay(long now)
+        {
+            if (freezeRay != null || spawnable.Count == 0) return;
+            int chosen = spawnable[(int)(RandStatic(ref itemRng) * spawnable.Count)];
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                int idx = spawnable[(int)(RandStatic(ref itemRng) * spawnable.Count)];
+                float x = (idx % map.cols) + 0.5f;
+                float y = (idx / map.cols) + 0.5f;
+                bool occupied = false;
+                foreach (Player p in players)
+                {
+                    if (p.eliminated || now < p.respawnAt) continue;
+                    if (Dist(p.x, p.y, x, y) < 3f) { occupied = true; break; }
+                }
+                if (!occupied) { chosen = idx; break; }
+            }
+            freezeRay = new CTTFreezeRay
+            {
+                x = (chosen % map.cols) + 0.5f,
+                y = (chosen / map.cols) + 0.5f,
+            };
+            events.Add("freezeRaySpawn||" + freezeRay.x + "|" + freezeRay.y + "|" + now);
+        }
+
+        private void PickupFreezeRay(Player player, long now)
+        {
+            if (freezeRay == null || player.hasFreezeRay) return;
+            player.hasFreezeRay = true;
+            events.Add("freezeRayPickup|" + player.id + "|" + player.x + "|" + player.y + "|" + now);
+            freezeRay = null;
+            ScheduleFreezeRay(now);
+        }
+
+        private bool RayHitsTarget(Player shooter, Player target, float dx, float dy, long now)
+        {
+            if (target.id == shooter.id || target.team == shooter.team) return false;
+            if (target.eliminated || now < target.respawnAt) return false;
+            float vx = target.x - shooter.x;
+            float vy = target.y - shooter.y;
+            float along = vx * dx + vy * dy;
+            if (along < 0f || along > P2PConfig.FreezeRayLength) return false;
+            if (Mathf.Abs(vx * dy - vy * dx) > P2PConfig.FreezeRayHitRadius) return false;
+            return RayClear(map, shooter.x, shooter.y, dx, dy, Mathf.Max(P2PConfig.FreezeRayWallStep, along));
+        }
+
+        private bool FireFreezeRay(Player shooter, long now, float aimX, float aimY)
+        {
+            if (!shooter.hasFreezeRay || shooter.eliminated || now < shooter.frozenUntil) return false;
+            shooter.hasFreezeRay = false;
+            float dx = aimX;
+            float dy = aimY;
+            float len = Mathf.Sqrt(dx * dx + dy * dy);
+            if (len < 0.001f) { dx = shooter.facingX; dy = shooter.facingY; }
+            else { dx /= len; dy /= len; }
+            shooter.facingX = dx;
+            shooter.facingY = dy;
+
+            int hits = 0;
+            foreach (Player target in players)
+            {
+                if (!RayHitsTarget(shooter, target, dx, dy, now)) continue;
+                target.frozenUntil = Math.Max(target.frozenUntil, now + P2PConfig.FreezeRayFreezeMs);
+                hits++;
+                events.Add("freeze|" + target.id + "|" + target.x + "|" + target.y + "|"
+                           + P2PConfig.FreezeRayFreezeMs + "|" + shooter.id + "|" + now);
+            }
+            events.Add("freezeRay|" + shooter.id + "|" + shooter.x + "|" + shooter.y + "|"
+                       + Round2(dx) + "|" + Round2(dy) + "|" + hits + "|" + now);
+            return true;
+        }
+
+        private void BotUseFreezeRay(Player bot, long now)
+        {
+            if (!bot.hasFreezeRay || now < bot.frozenUntil) return;
+            Player best = null;
+            float bestDist = float.PositiveInfinity;
+            foreach (Player p in players)
+            {
+                if (p.team == bot.team || p.eliminated || now < p.respawnAt) continue;
+                float dist = Dist(bot.x, bot.y, p.x, p.y);
+                if (dist > P2PConfig.FreezeRayLength || dist >= bestDist) continue;
+                float dx = (p.x - bot.x) / Mathf.Max(0.001f, dist);
+                float dy = (p.y - bot.y) / Mathf.Max(0.001f, dist);
+                if (!RayClear(map, bot.x, bot.y, dx, dy, dist)) continue;
+                best = p;
+                bestDist = dist;
+            }
+            if (best == null) return;
+            FireFreezeRay(bot, now, best.x - bot.x, best.y - bot.y);
+        }
+
         /* ----------------------------- commands ----------------------------- */
 
-        public void SetInput(string id, float dx, float dy, bool sprint, long now)
+        public void SetInput(string id, float dx, float dy, bool sprint, bool use, long now)
         {
             Player p = Find(id);
             if (p == null || p.eliminated || now < p.respawnAt) return;
+            if (now < p.frozenUntil)
+            {
+                p.intentX = p.intentY = 0f;
+                p.useHeld = use;
+                p.sprintHeld = sprint;
+                return;
+            }
             p.intentX = Mathf.Clamp(dx, -1f, 1f);
             p.intentY = Mathf.Clamp(dy, -1f, 1f);
+            float len = Mathf.Sqrt(p.intentX * p.intentX + p.intentY * p.intentY);
+            if (len > 0.001f)
+            {
+                p.facingX = p.intentX / len;
+                p.facingY = p.intentY / len;
+            }
             if (sprint && !p.sprintHeld && now >= p.sprintReadyAt) TriggerSprint(p, now);
             p.sprintHeld = sprint;
+            if (use && !p.useHeld) FireFreezeRay(p, now, p.facingX, p.facingY);
+            p.useHeld = use;
         }
 
         private void TriggerSprint(Player p, long now)
@@ -470,7 +617,7 @@ namespace CatchTheTroublemaker
 
         private void Think(Player p, long now)
         {
-            if (now < p.nextThink) return;
+            if (now < p.nextThink || now < p.frozenUntil) return;
             p.nextThink = now + 300 + (int)(Rand() * 180);
 
             if (p.team == "parents")
@@ -493,6 +640,7 @@ namespace CatchTheTroublemaker
                     p.intentX = step.x;
                     p.intentY = step.y;
                 }
+                BotUseFreezeRay(p, now);
                 return;
             }
 
@@ -521,6 +669,7 @@ namespace CatchTheTroublemaker
                 p.intentX = step.x;
                 p.intentY = step.y;
             }
+            BotUseFreezeRay(p, now);
         }
 
         private void SpawnCoin(long at)
@@ -551,10 +700,17 @@ namespace CatchTheTroublemaker
                 }
             }
 
+            if (freezeRay == null)
+            {
+                bool carried = false;
+                foreach (Player p in players) if (p.hasFreezeRay) { carried = true; break; }
+                if (!carried && now >= nextFreezeRayAt) SpawnFreezeRay(now);
+            }
+
             foreach (Player p in players)
             {
                 if (p.isBot) Think(p, now);
-                if (p.eliminated || now < p.respawnAt) continue;
+                if (p.eliminated || now < p.respawnAt || now < p.frozenUntil) continue;
                 float mult = now < p.sprintUntil
                     ? (p.team == "parents" ? P2PConfig.SprintMultiplierParents : P2PConfig.SprintMultiplierTroublemakers)
                     : 1f;
@@ -562,9 +718,20 @@ namespace CatchTheTroublemaker
                 Move(p, p.intentX, p.intentY, speed, dt);
             }
 
+            if (freezeRay != null)
+            {
+                foreach (Player p in players)
+                {
+                    if (p.eliminated || now < p.respawnAt || now < p.frozenUntil) continue;
+                    if (Dist(freezeRay.x, freezeRay.y, p.x, p.y) > P2PConfig.FreezeRayPickupRadius) continue;
+                    PickupFreezeRay(p, now);
+                    break;
+                }
+            }
+
             foreach (Player p in players)
             {
-                if (p.eliminated || now < p.respawnAt) continue;
+                if (p.eliminated || now < p.respawnAt || now < p.frozenUntil) continue;
                 for (int i = coins.Count - 1; i >= 0; i--)
                 {
                     Coin coin = coins[i];
@@ -592,7 +759,7 @@ namespace CatchTheTroublemaker
             // THE core rule: only the parents of the SAME family can catch their child.
             foreach (Player parent in players)
             {
-                if (parent.team != "parents") continue;
+                if (parent.team != "parents" || now < parent.frozenUntil) continue;
                 foreach (Player child in players)
                 {
                     if (child.team != "troublemakers" || child.family != parent.family) continue;
@@ -629,6 +796,7 @@ namespace CatchTheTroublemaker
                 child.graceUntil = now + P2PConfig.RespawnMs + P2PConfig.GraceMs;
                 child.intentX = child.intentY = 0f;
             }
+            child.frozenUntil = 0L;
         }
 
         private void CheckWin(long now)
@@ -719,6 +887,11 @@ namespace CatchTheTroublemaker
                     grace = now < p.graceUntil,
                     sprintIn = Math.Max(0L, p.sprintReadyAt - now),
                     sprinting = now < p.sprintUntil,
+                    hasFreezeRay = p.hasFreezeRay,
+                    frozen = now < p.frozenUntil,
+                    frozenIn = Math.Max(0L, p.frozenUntil - now),
+                    facingX = Round2(p.facingX),
+                    facingY = Round2(p.facingY),
                     isBot = p.isBot,
                     connected = p.connected,
                 });
@@ -731,6 +904,10 @@ namespace CatchTheTroublemaker
                 remainingMs = Math.Max(0L, endsAt - now),
                 goal = P2PConfig.CoinGoal,
                 coins = coinList.ToArray(),
+                freezeRay = freezeRay == null ? null : new CTTFreezeRay
+                {
+                    x = Round2(freezeRay.x), y = Round2(freezeRay.y),
+                },
                 players = playerList.ToArray(),
                 result = CttResult,
             };

@@ -25,6 +25,15 @@ export const indexOfTile = (map, c, r) => r * map.cols + c;
 export const isWall = (map, c, r) =>
   c < 0 || r < 0 || c >= map.cols || r >= map.rows || map.tiles[indexOfTile(map, c, r)] === 1;
 
+/** True when a straight ray reaches `limit` tiles without entering a wall tile. */
+export function rayClear(map, x, y, dx, dy, limit) {
+  const step = CONFIG.freezeRay.wallStep;
+  for (let t = step; t <= limit; t += step) {
+    if (isWall(map, Math.floor(x + dx * t), Math.floor(y + dy * t))) return false;
+  }
+  return true;
+}
+
 /** All non-wall tiles reachable from a starting tile (4-connected). */
 export function floodFill(map, startC, startR) {
   const { cols, rows } = map;
@@ -187,6 +196,8 @@ export class Match {
     this.seed = seed;
     this.map = generateMap(seed);
     this.rand = mulberry32(seed ^ 0x9e3779b9);
+    // A separate stream keeps Freeze Ray timing from shifting coin spawns.
+    this.itemRand = mulberry32(seed ^ 0x51f0e7a3);
 
     this.players = humans.map((h) => this.makePlayer(h));
     for (const role of ROLE_ORDER) {
@@ -204,6 +215,8 @@ export class Match {
     this.coins = [];
     this.respawns = [];
     this.nextCoinId = 1;
+    this.freezeRay = null;
+    this.scheduleFreezeRay(now, true);
     this.spawnable = [];
     for (let i = 0; i < this.map.tiles.length; i++) {
       if (this.map.tiles[i] === 1 || this.map.reachable[i] !== 1) continue;
@@ -236,6 +249,9 @@ export class Match {
   makePlayer(human) {
     const meta = ROLES[human.role];
     const spawn = spawnFor(human.role);
+    const faceX = CONFIG.map.cols / 2 - spawn.x;
+    const faceY = CONFIG.map.rows / 2 - spawn.y;
+    const faceLen = Math.hypot(faceX, faceY) || 1;
     return {
       id: human.id,
       name: String(human.name || 'Player').slice(0, 24),
@@ -248,6 +264,8 @@ export class Match {
       x: spawn.x,
       y: spawn.y,
       intent: { dx: 0, dy: 0 },
+      facingX: faceX / faceLen,
+      facingY: faceY / faceLen,
       sprintHeld: false,
       sprintUntil: 0,
       sprintReadyAt: 0,
@@ -257,6 +275,9 @@ export class Match {
       respawnAt: 0,
       graceUntil: 0,
       nextConfiscateAt: 0,
+      hasFreezeRay: false,
+      useHeld: false,
+      frozenUntil: 0,
       connected: !human.isBot,
       nextThink: 0,
     };
@@ -273,6 +294,104 @@ export class Match {
       activeAt: at,
       spawnAt: at,
     });
+  }
+
+  scheduleFreezeRay(now, first = false) {
+    const cfg = CONFIG.freezeRay;
+    const min = first ? cfg.firstSpawnMinMs : cfg.respawnMinMs;
+    const max = first ? cfg.firstSpawnMaxMs : cfg.respawnMaxMs;
+    this.nextFreezeRayAt = now + min + this.itemRand() * (max - min);
+  }
+
+  spawnFreezeRay(now) {
+    if (this.freezeRay || this.spawnable.length === 0) return;
+    let chosen = this.spawnable[Math.floor(this.itemRand() * this.spawnable.length)];
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const idx = this.spawnable[Math.floor(this.itemRand() * this.spawnable.length)];
+      const x = (idx % this.map.cols) + 0.5;
+      const y = ((idx / this.map.cols) | 0) + 0.5;
+      const occupied = this.players.some((p) =>
+        !p.eliminated && now >= p.respawnAt && Math.hypot(p.x - x, p.y - y) < 3);
+      if (!occupied) { chosen = idx; break; }
+    }
+    this.freezeRay = {
+      x: (chosen % this.map.cols) + 0.5,
+      y: ((chosen / this.map.cols) | 0) + 0.5,
+    };
+    this.events.push({
+      type: 'freezeRaySpawn', x: this.freezeRay.x, y: this.freezeRay.y, now,
+    });
+  }
+
+  pickupFreezeRay(player, now) {
+    if (!this.freezeRay || player.hasFreezeRay) return;
+    player.hasFreezeRay = true;
+    this.events.push({
+      type: 'freezeRayPickup', id: player.id, x: player.x, y: player.y, now,
+    });
+    this.freezeRay = null;
+    this.scheduleFreezeRay(now);
+  }
+
+  rayHitsTarget(shooter, target, dx, dy, now) {
+    if (target.id === shooter.id || target.team === shooter.team) return false;
+    if (target.eliminated || now < target.respawnAt) return false;
+    const cfg = CONFIG.freezeRay;
+    const vx = target.x - shooter.x;
+    const vy = target.y - shooter.y;
+    const along = vx * dx + vy * dy;
+    if (along < 0 || along > cfg.length) return false;
+    if (Math.abs(vx * dy - vy * dx) > cfg.hitRadius) return false;
+    return rayClear(this.map, shooter.x, shooter.y, dx, dy, Math.max(cfg.wallStep, along));
+  }
+
+  /** Consumes the held item and freezes every opponent along the straight ray. */
+  fireFreezeRay(shooter, now, aimX = shooter.facingX, aimY = shooter.facingY) {
+    if (!shooter.hasFreezeRay || shooter.eliminated || now < shooter.frozenUntil) return false;
+    shooter.hasFreezeRay = false;
+    let dx = Number(aimX) || 0;
+    let dy = Number(aimY) || 0;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.001) { dx = shooter.facingX; dy = shooter.facingY; }
+    else { dx /= len; dy /= len; }
+    shooter.facingX = dx;
+    shooter.facingY = dy;
+
+    const hits = this.players.filter((p) => this.rayHitsTarget(shooter, p, dx, dy, now));
+    this.events.push({
+      type: 'freezeRay', id: shooter.id, by: shooter.id,
+      x: shooter.x, y: shooter.y, facingX: round2(dx), facingY: round2(dy),
+      value: hits.length, now,
+    });
+    for (const target of hits) {
+      target.frozenUntil = Math.max(target.frozenUntil, now + CONFIG.freezeRay.freezeMs);
+      this.events.push({
+        type: 'freeze', id: target.id, by: shooter.id,
+        x: target.x, y: target.y, value: CONFIG.freezeRay.freezeMs, now,
+      });
+    }
+    return true;
+  }
+
+  /** Bots only spend the item when an opponent is actually in a clear line. */
+  botUseFreezeRay(bot, now) {
+    if (!bot.hasFreezeRay || now < bot.frozenUntil) return;
+    let best = null;
+    let bestDist = Infinity;
+    for (const p of this.players) {
+      if (p.team === bot.team || p.eliminated || now < p.respawnAt) continue;
+      const dist = Math.hypot(p.x - bot.x, p.y - bot.y);
+      if (dist > CONFIG.freezeRay.length || dist >= bestDist) continue;
+      const dx = (p.x - bot.x) / (dist || 1);
+      const dy = (p.y - bot.y) / (dist || 1);
+      if (!rayClear(this.map, bot.x, bot.y, dx, dy, dist)) continue;
+      best = p;
+      bestDist = dist;
+    }
+    if (!best) return;
+    const dx = best.x - bot.x;
+    const dy = best.y - bot.y;
+    this.fireFreezeRay(bot, now, dx, dy);
   }
 
   getPlayer(playerId) {
@@ -315,13 +434,28 @@ export class Match {
     now = this.gameNow(now);
     const p = this.getPlayer(playerId);
     if (!p || p.eliminated || now < p.respawnAt) return;
+
+    const use = !!input?.use;
+    const frozen = now < p.frozenUntil;
+    if (frozen) {
+      p.intent = { dx: 0, dy: 0 };
+      p.useHeld = use;
+      p.sprintHeld = !!input?.sprint;
+      return;
+    }
+
     const dx = Math.max(-1, Math.min(1, Number(input?.dx) || 0));
     const dy = Math.max(-1, Math.min(1, Number(input?.dy) || 0));
     p.intent = { dx, dy };
+    const len = Math.hypot(dx, dy);
+    if (len > 0.001) { p.facingX = dx / len; p.facingY = dy / len; }
 
     const sprint = !!input?.sprint;
     if (sprint && !p.sprintHeld && now >= p.sprintReadyAt) this.triggerSprint(p, now);
     p.sprintHeld = sprint;
+
+    if (use && !p.useHeld) this.fireFreezeRay(p, now);
+    p.useHeld = use;
   }
 
   triggerSprint(player, now) {
@@ -331,7 +465,7 @@ export class Match {
   }
 
   thinkBot(p, now) {
-    if (now < p.nextThink) return;
+    if (now < p.nextThink || now < p.frozenUntil) return;
     p.nextThink = now + 300 + Math.floor(this.rand() * 180);
 
     if (p.team === 'parents') {
@@ -345,6 +479,7 @@ export class Match {
         const coin = this.nearestCoin(p);
         p.intent = coin ? firstStep(this.map, p, coin) : { dx: 0, dy: 0 };
       }
+      this.botUseFreezeRay(p, now);
       return;
     }
 
@@ -364,6 +499,7 @@ export class Match {
       const coin = this.nearestCoin(p, threats);
       p.intent = coin ? firstStep(this.map, p, coin) : { dx: 0, dy: 0 };
     }
+    this.botUseFreezeRay(p, now);
   }
 
   nearestCoin(from, avoid = []) {
@@ -393,18 +529,34 @@ export class Match {
       }
     }
 
+    // Only one Freeze Ray exists at a time: on the floor or in an inventory.
+    if (!this.freezeRay && !this.players.some((p) => p.hasFreezeRay)
+        && now >= this.nextFreezeRayAt) {
+      this.spawnFreezeRay(now);
+    }
+
     for (const p of this.players) {
       if (p.isBot) this.thinkBot(p, now);
-      if (p.eliminated || now < p.respawnAt) continue;
+      if (p.eliminated || now < p.respawnAt || now < p.frozenUntil) continue;
       const mult = now < p.sprintUntil
         ? (p.team === 'parents' ? CONFIG.sprint.multiplierParents : CONFIG.sprint.multiplierTroublemakers)
         : 1;
       moveWithCollision(p, p.intent, CONFIG.speed[p.team] * mult, dt, this.map);
     }
 
+    if (this.freezeRay) {
+      for (const p of this.players) {
+        if (p.eliminated || now < p.respawnAt || now < p.frozenUntil) continue;
+        if (Math.hypot(this.freezeRay.x - p.x, this.freezeRay.y - p.y)
+            > CONFIG.freezeRay.pickupRadius) continue;
+        this.pickupFreezeRay(p, now);
+        break;
+      }
+    }
+
     // Coin interactions. Parents confiscate, troublemakers collect.
     for (const p of this.players) {
-      if (p.eliminated || now < p.respawnAt) continue;
+      if (p.eliminated || now < p.respawnAt || now < p.frozenUntil) continue;
       for (let i = this.coins.length - 1; i >= 0; i--) {
         const coin = this.coins[i];
         if (now < coin.activeAt) continue;
@@ -427,7 +579,7 @@ export class Match {
 
     // THE core rule: only the parents of the SAME family can catch their child.
     for (const parent of this.players) {
-      if (parent.team !== 'parents') continue;
+      if (parent.team !== 'parents' || now < parent.frozenUntil) continue;
       for (const child of this.players) {
         if (child.team !== 'troublemakers' || child.family !== parent.family) continue;
         if (child.eliminated || now < child.respawnAt || now < child.graceUntil) continue;
@@ -466,6 +618,7 @@ export class Match {
       child.graceUntil = now + CONFIG.respawnMs + CONFIG.graceMs;
       child.intent = { dx: 0, dy: 0 };
     }
+    child.frozenUntil = 0;
   }
 
   checkWin(now) {
@@ -532,6 +685,9 @@ export class Match {
       coins: this.coins
         .filter((c) => now >= c.activeAt)
         .map((c) => ({ id: c.id, x: round2(c.x), y: round2(c.y) })),
+      freezeRay: this.freezeRay
+        ? { x: round2(this.freezeRay.x), y: round2(this.freezeRay.y) }
+        : null,
       players: this.players.map((p) => ({
         id: p.id,
         name: p.name,
@@ -549,6 +705,11 @@ export class Match {
         grace: now < p.graceUntil,
         sprintIn: Math.max(0, p.sprintReadyAt - now),
         sprinting: now < p.sprintUntil,
+        hasFreezeRay: p.hasFreezeRay,
+        frozen: now < p.frozenUntil,
+        frozenIn: Math.max(0, p.frozenUntil - now),
+        facingX: round2(p.facingX),
+        facingY: round2(p.facingY),
         isBot: p.isBot,
         connected: p.connected,
       })),

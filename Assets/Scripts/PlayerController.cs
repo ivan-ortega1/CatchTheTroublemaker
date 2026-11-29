@@ -15,8 +15,38 @@ namespace CatchTheTroublemaker
         public float SendInterval = 0.1f;
 
         private UIManager ui;
+        private bool pendingUse;
+        private bool useHeld;
 
         public void Initialize(UIManager uiManager) => ui = uiManager;
+
+        private void Update()
+        {
+            bool touchUse = ui != null && ui.TouchUse;
+            Keyboard keyboard = Keyboard.current;
+            bool pressed = keyboard != null && keyboard.fKey.wasPressedThisFrame;
+            if (touchUse && !useHeld) pressed = true;
+            if (pressed) pendingUse = true;
+            useHeld = touchUse;
+        }
+
+        /// <summary>Returns and clears a one-shot Freeze Ray request.</summary>
+        public bool ConsumeUse()
+        {
+            bool value = pendingUse;
+            pendingUse = false;
+            if (ui != null) ui.ClearTouchUse();
+            useHeld = false;
+            return value;
+        }
+
+        /// <summary>Discards a queued use while paused, spectating or outside a match.</summary>
+        public void ClearUse()
+        {
+            pendingUse = false;
+            useHeld = false;
+            if (ui != null) ui.ClearTouchUse();
+        }
 
         /// <summary>Returns (dx, dy, sprint) where dx/dy are -1, 0 or 1.</summary>
         public Vector3 ReadIntent()

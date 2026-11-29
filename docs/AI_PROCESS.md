@@ -669,3 +669,51 @@ tancament real només existeix en una build d'escriptori; a l'Editor,
   `/pause` + `/resume` i el snapshot congelat no canvia durant 220 ms.
 - Roslyn d'Unity 6: **0 errors** (només els avisos `FindFirstObjectByType` ja coneguts).
 - No cal cap prova de navegador perquè `public/app.js` no es toca.
+
+## 19. Freeze Ray autoritatiu
+
+> "A new item should appear randomly on the map at random times, pickupable by both
+> parents and troublemakers. Using it fires a straight ray in the facing direction;
+> only opponents hit are frozen, with a transparent cyan square in front, until they
+> thaw automatically. Add the exported sprite and both MP3s, with alternating SFX."
+
+### Decisió
+
+L'objecte és únic i autoritatiu: el servidor (o el motor lockstep P2P) decideix
+quan apareix, qui el recull, on arriba el raig i qui es congela. Els clients només
+mostren l'estat rebut. El raig s'atura en parets, no colpeja companys d'equip i
+la pausa existent continua congelant temporitzadors i desbloquejos.
+
+### Canvis
+
+- `server/config.js` afegeix `freezeRay` (primera aparició 8–14 s, reaparició
+  12–22 s, radi de recollida 0,65, llargada 7,5, radi de cop 0,55, pas de paret
+  0,12 i bloqueig 3 s). `Match` utilitza un RNG determinista separat per a l'objecte
+  i emet `freezeRaySpawn`, `freezeRayPickup`, `freezeRay` i `freeze`.
+- El raig es calcula amb la direcció desada del jugador, comprova la línia lliure
+  amb `rayClear()` i només congela equips contraris. El bot només gasta l'objecte
+  si veu un oponent en línia directa. Un jugador congelat no es pot moure ni
+  disparar, i es descongela sol amb el rellotge de partida (congelat també en pausa).
+- `GET /api/config` publica `config.freezeRay` i el manifest `items.freezeRay`;
+  el servidor serveix `SPR_FreezeRay.png` i els dos MP3 des de `/items/` i
+  `/audio/items/`.
+- Navegador: `F` i el botó tàctil `FREEZE` envien `use`; el canvas dibuixa
+  l'objecte amb el sprite exportat, el raig, el quadrat cian translúcid i l'estat
+  al HUD. Els dos clips es alternen a cada tret.
+- Unity: `PlayerController`/`UIManager` capturen `F` i el botó, `GameManager`
+  conserva l'intent fins al següent POST (o el passa al lockstep P2P), neteja
+  l'input en pausa/grounded i deduplica esdeveniments. `BoardRenderer` mostra
+  l'objecte, el quadrat davant del personatge i un feix que s'esfuma.
+- `CTTFreezeRayCatalogBuilder` copia el PNG i els dos MP3 a `Resources/CTTFreezeRay`
+  (menú *Tools* i també des de *Setup Scene*), perquè Unity no pot llegir `Assets/**`
+  en temps d'execució. El sprite té un quadrat de fallback si la còpia falta.
+
+### Verificació
+
+- `npm test`: **25/25**. Noves proves: aparició i recollida per qualsevol equip,
+  raig que no travessa parets ni colpeja aliats, bloqueig de moviment i
+  descongelació automàtica, congelació dels temporitzadors en pausa, i rutes
+  d'assets/config a l'API.
+- Roslyn d'Unity 6: **0 errors**.
+- E2E de navegador: sprite i `FreezeRay_SFX_01.mp3` carregats amb HTTP 200,
+  recollida i tret amb `F` sense errors de consola.

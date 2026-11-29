@@ -27,6 +27,13 @@ namespace CatchTheTroublemaker
 
         private readonly List<SpriteRenderer> coinViews = new List<SpriteRenderer>();
         private readonly Dictionary<string, PlayerView> players = new Dictionary<string, PlayerView>();
+        private SpriteRenderer freezeRayView;
+        private Sprite freezeRaySprite;
+        // Short-lived visual for the straight shot; rules and timing stay authoritative.
+        // The length mirrors CONFIG.freezeRay.length / P2PConfig.FreezeRayLength.
+        private const float RayLife = 0.28f;
+        private readonly List<SpriteRenderer> rayBeams = new List<SpriteRenderer>();
+        private readonly List<float> rayExpires = new List<float>();
 
         private int cols = 1;
         private int rows = 1;
@@ -55,6 +62,7 @@ namespace CatchTheTroublemaker
             public GameObject root;
             public SpriteRenderer body;
             public SpriteRenderer outline;
+            public GameObject frozen;
             public Sprite sprite;
         }
 
@@ -78,6 +86,10 @@ namespace CatchTheTroublemaker
         public void Initialize(bool contrast)
         {
             highContrast = contrast;
+            // The exported PNG is sliced, so load every Sprite sub-asset and use the
+            // first one. The editor builder copies it under Resources.
+            Sprite[] sprites = Resources.LoadAll<Sprite>("CTTFreezeRay/SPR_FreezeRay");
+            if (sprites != null && sprites.Length > 0) freezeRaySprite = sprites[0];
             if (mapKey.Length > 0) RebuildMap();
         }
 
@@ -125,6 +137,10 @@ namespace CatchTheTroublemaker
             foreach (var view in players.Values) if (view.root != null) Destroy(view.root);
             players.Clear();
             foreach (var coin in coinViews) if (coin != null) coin.gameObject.SetActive(false);
+            if (freezeRayView != null) freezeRayView.gameObject.SetActive(false);
+            foreach (var beam in rayBeams) if (beam != null) Destroy(beam.gameObject);
+            rayBeams.Clear();
+            rayExpires.Clear();
             followId = null;
             spectator = false;
             cameraInputPaused = false;
@@ -161,6 +177,7 @@ namespace CatchTheTroublemaker
 
             if (mapKey.Length == 0) return;
             UpdateCoins(snapshot.coins);
+            UpdateFreezeRay(snapshot.freezeRay);
             UpdatePlayers(snapshot.players);
         }
 
@@ -211,6 +228,64 @@ namespace CatchTheTroublemaker
             }
         }
 
+        private void UpdateFreezeRay(CTTFreezeRay item)
+        {
+            if (item == null)
+            {
+                if (freezeRayView != null) freezeRayView.gameObject.SetActive(false);
+                return;
+            }
+            if (freezeRayView == null)
+            {
+                var go = new GameObject("FreezeRay", typeof(SpriteRenderer));
+                go.transform.SetParent(transform, false);
+                freezeRayView = go.GetComponent<SpriteRenderer>();
+                freezeRayView.sharedMaterial = CTTDraw.SpriteMaterial;
+                freezeRayView.sortingOrder = 2;
+                bool imported = freezeRaySprite != null;
+                if (!imported) freezeRaySprite = CTTDraw.Shape("square");
+                freezeRayView.sprite = freezeRaySprite;
+                freezeRayView.color = imported ? Color.white : new Color(0.65f, 0.95f, 1f, 1f);
+                freezeRayView.transform.localScale = Vector3.one * 1.25f;
+            }
+            freezeRayView.gameObject.SetActive(true);
+            freezeRayView.transform.position = TileToWorld(item.x, item.y);
+        }
+
+        /// <summary>
+        /// Draws the same straight ray the engine used for hit detection. The beam
+        /// fades out locally; it never changes who was frozen.
+        /// </summary>
+        public void PlayRayEffects(CTTEvent[] events)
+        {
+            if (events == null || mapKey.Length == 0) return;
+            foreach (CTTEvent evt in events)
+            {
+                if (evt == null || evt.type != "freezeRay") continue;
+                float dx = evt.facingX;
+                float dy = -evt.facingY; // tile Y grows downwards, world Y upwards
+                float size = Mathf.Sqrt(dx * dx + dy * dy);
+                if (size < 0.001f) continue;
+                dx /= size;
+                dy /= size;
+
+                var go = new GameObject("FreezeRayBeam", typeof(SpriteRenderer));
+                go.transform.SetParent(transform, false);
+                var beam = go.GetComponent<SpriteRenderer>();
+                beam.sharedMaterial = CTTDraw.SpriteMaterial;
+                beam.sprite = CTTDraw.Shape("square");
+                beam.color = new Color(0.65f, 0.95f, 1f, 0.8f);
+                beam.sortingOrder = 5;
+                go.transform.position = TileToWorld(evt.x, evt.y) +
+                    new Vector3(dx * P2PConfig.FreezeRayLength * 0.5f,
+                        dy * P2PConfig.FreezeRayLength * 0.5f, -0.01f);
+                go.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dy, dx) * Mathf.Rad2Deg);
+                go.transform.localScale = new Vector3(P2PConfig.FreezeRayLength, 0.09f, 1f);
+                rayBeams.Add(beam);
+                rayExpires.Add(Time.unscaledTime + RayLife);
+            }
+        }
+
         private void UpdatePlayers(CTTPlayer[] snapshotPlayers)
         {
             var seen = new HashSet<string>();
@@ -240,6 +315,15 @@ namespace CatchTheTroublemaker
                 if (!view.root.activeSelf) continue;
 
                 view.root.transform.position = TileToWorld(p.x, p.y);
+
+                // A translucent cyan square in front marks a frozen character.
+                if (view.frozen != null)
+                {
+                    view.frozen.SetActive(p.frozen);
+                    if (p.frozen)
+                        view.frozen.transform.localPosition = new Vector3(
+                            p.facingX * 0.45f, -p.facingY * 0.45f, -0.02f);
+                }
 
                 // A thin white silhouette frame is the only marker for the local player.
                 view.outline.gameObject.SetActive(p.id == followId);
@@ -275,7 +359,20 @@ namespace CatchTheTroublemaker
             body.sharedMaterial = CTTDraw.SpriteMaterial;
             body.sortingOrder = 3;
 
-            var view = new PlayerView { root = root, body = body, outline = outline };
+            var frozenObject = new GameObject("Frozen", typeof(SpriteRenderer));
+            frozenObject.transform.SetParent(root.transform, false);
+            var frozenRenderer = frozenObject.GetComponent<SpriteRenderer>();
+            frozenRenderer.sharedMaterial = CTTDraw.SpriteMaterial;
+            frozenRenderer.sprite = CTTDraw.Shape("square");
+            frozenRenderer.color = new Color(0.65f, 0.95f, 1f, 0.5f);
+            frozenRenderer.sortingOrder = 4;
+            frozenObject.transform.localScale = Vector3.one * 0.32f;
+            frozenObject.SetActive(false);
+
+            var view = new PlayerView
+            {
+                root = root, body = body, outline = outline, frozen = frozenObject,
+            };
             ApplyActorSprite(view, CTTCharacterCatalog.SpriteForRole(familyIds, p.role),
                 CTTConfig.ColorOf(p.role, highContrast));
             return view;
@@ -313,6 +410,21 @@ namespace CatchTheTroublemaker
         /// <summary>Free-look controls, only active while spectating.</summary>
         private void Update()
         {
+            for (int i = rayBeams.Count - 1; i >= 0; i--)
+            {
+                float left = rayExpires[i] - Time.unscaledTime;
+                if (left <= 0f)
+                {
+                    if (rayBeams[i] != null) Destroy(rayBeams[i].gameObject);
+                    rayBeams.RemoveAt(i);
+                    rayExpires.RemoveAt(i);
+                    continue;
+                }
+                Color c = rayBeams[i].color;
+                c.a = 0.8f * (left / RayLife);
+                rayBeams[i].color = c;
+            }
+
             if (!spectator || cameraInputPaused) return;
             float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
 

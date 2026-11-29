@@ -127,6 +127,7 @@
             <span class="hud-label" data-i18n="youAre">You are</span>
             <strong id="hud-role" class="role-pill">—</strong>
             <span id="hud-lives" class="hud-sub"></span>
+            <span id="hud-freeze" class="hud-sub freeze-status" hidden></span>
           </div>
           <div class="hud-block hud-score">
             <div class="score-line">
@@ -169,6 +170,7 @@
         <div class="controls-row">
           <p class="hint"><kbd>WASD</kbd> / <kbd>↑←↓→</kbd> <span data-i18n="moveHint">move</span> ·
             <kbd>Space</kbd> <span data-i18n="sprintHint">sprint</span> ·
+            <kbd>F</kbd> <span data-i18n="freezeHint">freeze ray</span> ·
             <span data-i18n="touchHint">Touch controls below on mobile</span></p>
           <div class="touch-controls" aria-label="Touch controls">
             <div class="dpad">
@@ -178,6 +180,7 @@
               <button class="pad" data-dir="right" aria-label="Move right">▶</button>
             </div>
             <button id="btn-sprint" class="pad sprint-pad" aria-label="Sprint" data-i18n="sprintShort">SPRINT</button>
+            <button id="btn-freeze" class="pad freeze-pad" aria-label="Freeze ray" data-i18n="freezeShort">FREEZE</button>
           </div>
         </div>
       </section>

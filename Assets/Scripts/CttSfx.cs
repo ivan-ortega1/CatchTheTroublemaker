@@ -15,6 +15,8 @@ namespace CatchTheTroublemaker
         private AudioClip hover;
         private AudioClip press;
         private AudioClip coin;
+        private AudioClip[] freezeClips = System.Array.Empty<AudioClip>();
+        private int freezeClipIndex;
 
         private void Awake()
         {
@@ -32,16 +34,26 @@ namespace CatchTheTroublemaker
             dialogueSource.loop = false;
         }
 
-        public void Configure(AudioClip hoverClip, AudioClip pressClip, AudioClip coinClip)
+        public void Configure(AudioClip hoverClip, AudioClip pressClip, AudioClip coinClip,
+            AudioClip[] freeze = null)
         {
             hover = hoverClip;
             press = pressClip;
             coin = coinClip;
+            freezeClips = freeze != null && freeze.Length > 0 ? freeze : System.Array.Empty<AudioClip>();
         }
 
         public void PlayHover() => Play(hover);
         public void PlayPress() => Play(press);
         public void PlayCoin() => Play(coin);
+
+        /// <summary>Alternates the two exported Freeze Ray clips so repeated shots vary.</summary>
+        public void PlayFreezeRay()
+        {
+            if (freezeClips.Length == 0) return;
+            Play(freezeClips[freezeClipIndex % freezeClips.Length]);
+            freezeClipIndex++;
+        }
 
         /// <summary>Result voice line; replaces any line still playing.</summary>
         public void PlayDialogue(AudioClip clip)

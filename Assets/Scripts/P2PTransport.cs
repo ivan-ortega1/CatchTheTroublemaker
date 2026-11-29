@@ -24,6 +24,7 @@ namespace CatchTheTroublemaker
         public int dx;
         public int dy;
         public bool sprint;
+        public bool use;       // one-shot Freeze Ray intent for this tick
         public string claims;  // compact "id:role,id:role" roster, sent to late joiners
         public string host;    // id of the room creator (lobby master)
         public string people;  // compact "id|name|role;..." roster with usernames

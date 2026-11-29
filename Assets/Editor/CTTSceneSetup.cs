@@ -49,6 +49,8 @@ namespace CatchTheTroublemaker.Editor
 
         private static void Setup(UnityEngine.SceneManagement.Scene scene)
         {
+            // Make the runtime Freeze Ray copies available before wiring the scene.
+            CTTFreezeRayCatalogBuilder.Rebuild();
             ConfigureCamera();
             ConfigureEventSystem();
 

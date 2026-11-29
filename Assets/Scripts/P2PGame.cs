@@ -31,6 +31,7 @@ namespace CatchTheTroublemaker
         {
             public int dx, dy;
             public bool sprint;
+            public bool use;
         }
 
         private P2PTransport transport;
@@ -59,6 +60,7 @@ namespace CatchTheTroublemaker
         private string hostId;   // creator/master of a multiplayer room
         private bool soloSession;
         private InputState localInput;
+        private bool pendingUse;
         private bool allReadyDetected;
         private float startAt;
         private uint startSeed;
@@ -173,6 +175,7 @@ namespace CatchTheTroublemaker
             pendingTick = 0;
             resultSent = false;
             localInput = default;
+            pendingUse = false;
             paused = false;
             pausePending = false;
             pauseAtTick = 0;
@@ -318,10 +321,15 @@ namespace CatchTheTroublemaker
             StateChanged?.Invoke(snapshot);
         }
 
-        public void SetLocalInput(int dx, int dy, bool sprint)
+        public void SetLocalInput(int dx, int dy, bool sprint, bool use = false)
         {
             localInput = new InputState { dx = dx, dy = dy, sprint = sprint };
+            // Buffer the one-shot until the next lockstep tick is published, so a
+            // press between two ticks cannot be swallowed by a neutral frame.
+            if (use) pendingUse = true;
         }
+
+        public void ClearLocalUse() => pendingUse = false;
 
         /* ----------------------------- peer messages ----------------------------- */
 
@@ -680,7 +688,10 @@ namespace CatchTheTroublemaker
                 inputs[id] = byTick;
             }
             if (msg.tick < pendingTick - 4) return;
-            byTick[msg.tick] = new InputState { dx = msg.dx, dy = msg.dy, sprint = msg.sprint };
+            byTick[msg.tick] = new InputState
+            {
+                dx = msg.dx, dy = msg.dy, sprint = msg.sprint, use = msg.use,
+            };
             lastInput[id] = byTick[msg.tick];
         }
 
@@ -716,6 +727,7 @@ namespace CatchTheTroublemaker
                     dx = localInput.dx,
                     dy = localInput.dy,
                     sprint = localInput.sprint,
+                    use = pendingUse,
                 };
                 if (transport != null) transport.Broadcast(msg);
                 RecordInput(PlayerId, msg);
@@ -740,8 +752,10 @@ namespace CatchTheTroublemaker
                     lastInput[id] = state;
                 else if (!lastInput.TryGetValue(id, out state))
                     state = default;
-                match.SetInput(id, state.dx, state.dy, state.sprint, simNow);
+                match.SetInput(id, state.dx, state.dy, state.sprint, state.use, simNow);
             }
+            // The buffered press has now been recorded on a concrete tick.
+            pendingUse = false;
 
             match.Tick(simNow, P2PConfig.TickMs / 1000f);
             CTTState snapshot = match.GetSnapshot(simNow, pendingTick == 0);
@@ -841,16 +855,69 @@ namespace CatchTheTroublemaker
                 string[] p = (line ?? "").Split('|');
                 if (p.Length < 2) continue;
                 var evt = new CTTEvent { type = p[0], id = p[1] };
-                if (p.Length > 2) float.TryParse(p[2], out evt.x);
-                if (p.Length > 3) float.TryParse(p[3], out evt.y);
-                if (p.Length > 4) long.TryParse(p[4], out evt.now);
+
                 if (evt.type == "finish")
                 {
                     evt.winnerTeam = p[1];
                     evt.winnerId = p.Length > 2 ? p[2] : "";
                     evt.id = "";
                     if (p.Length > 3) long.TryParse(p[3], out evt.now);
+                    result.Add(evt);
+                    continue;
                 }
+                if (evt.type == "catch")
+                {
+                    // catch|parentId|childId|family|dropped|livesLeft|x|y|now
+                    evt.by = p[1];
+                    evt.id = p.Length > 2 ? p[2] : "";
+                    if (p.Length > 5) int.TryParse(p[4], out evt.value);
+                    if (p.Length > 7) float.TryParse(p[6], out evt.x);
+                    if (p.Length > 8)
+                    {
+                        float.TryParse(p[7], out evt.y);
+                        long.TryParse(p[8], out evt.now);
+                    }
+                    result.Add(evt);
+                    continue;
+                }
+                if (evt.type == "freezeRay")
+                {
+                    // freezeRay|shooterId|x|y|facingX|facingY|hits|now
+                    evt.by = p[1];
+                    if (p.Length > 3)
+                    {
+                        float.TryParse(p[2], out evt.x);
+                        float.TryParse(p[3], out evt.y);
+                    }
+                    if (p.Length > 5)
+                    {
+                        float.TryParse(p[4], out evt.facingX);
+                        float.TryParse(p[5], out evt.facingY);
+                    }
+                    if (p.Length > 6) int.TryParse(p[6], out evt.value);
+                    if (p.Length > 7) long.TryParse(p[7], out evt.now);
+                    result.Add(evt);
+                    continue;
+                }
+                if (evt.type == "freeze")
+                {
+                    // freeze|targetId|x|y|durationMs|shooterId|now
+                    if (p.Length > 3)
+                    {
+                        float.TryParse(p[2], out evt.x);
+                        float.TryParse(p[3], out evt.y);
+                    }
+                    if (p.Length > 4) int.TryParse(p[4], out evt.value);
+                    if (p.Length > 5) evt.by = p[5];
+                    if (p.Length > 6) long.TryParse(p[6], out evt.now);
+                    result.Add(evt);
+                    continue;
+                }
+
+                // coin/confiscate/sprint/freezeRayPickup share id|x|y|now.
+                if (p.Length > 2) float.TryParse(p[2], out evt.x);
+                if (p.Length > 3) float.TryParse(p[3], out evt.y);
+                if (p.Length > 4) long.TryParse(p[4], out evt.now);
                 result.Add(evt);
             }
             return result.ToArray();

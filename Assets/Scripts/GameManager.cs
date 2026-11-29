@@ -37,6 +37,7 @@ namespace CatchTheTroublemaker
         public AudioClip hoverClip;
         public AudioClip pressClip;
         public AudioClip coinClip;
+        public AudioClip[] freezeClips;
 
         public GamePhase Phase { get; private set; }
         public string RoomCode { get; private set; }
@@ -59,7 +60,10 @@ namespace CatchTheTroublemaker
         private float ghostAt;
         private bool paused;
         private bool pauseRequestPending;
+        private bool pendingUse;
         private Action afterResume;
+        // Snapshots can be replayed after a reconnect; never play a one-shot twice.
+        private readonly HashSet<string> playedEvents = new HashSet<string>();
 
         private void Awake()
         {
@@ -85,11 +89,11 @@ namespace CatchTheTroublemaker
             }
 
             // SFX is created at runtime; GameManager owns the clip references.
-            if (GetComponent<CttSfx>() == null)
-            {
-                CttSfx sfx = gameObject.AddComponent<CttSfx>();
-                sfx.Configure(hoverClip, pressClip, coinClip);
-            }
+            if (freezeClips == null || freezeClips.Length == 0)
+                freezeClips = Resources.LoadAll<AudioClip>("CTTFreezeRay");
+            CttSfx sfx = GetComponent<CttSfx>();
+            if (sfx == null) sfx = gameObject.AddComponent<CttSfx>();
+            sfx.Configure(hoverClip, pressClip, coinClip, freezeClips);
 
             if (network == null || ui == null || board == null || playerInput == null)
             {
@@ -185,7 +189,13 @@ namespace CatchTheTroublemaker
             {
                 // P2P broadcasts local input every frame, so keep it neutral while
                 // the menu is up instead of repeating the last held direction.
-                if (ui.P2pMode && p2p != null && p2p.IsActive) p2p.SetLocalInput(0, 0, false);
+                playerInput?.ClearUse();
+                pendingUse = false;
+                if (ui.P2pMode && p2p != null && p2p.IsActive)
+                {
+                    p2p.SetLocalInput(0, 0, false);
+                    p2p.ClearLocalUse();
+                }
                 return;
             }
             if (Phase != GamePhase.Playing || playerInput == null) return;
@@ -196,7 +206,13 @@ namespace CatchTheTroublemaker
             // held direction would keep being sent after grounding).
             if (IsLocalGrounded(State))
             {
-                if (ui.P2pMode && p2p != null && p2p.IsActive) p2p.SetLocalInput(0, 0, false);
+                playerInput.ClearUse();
+                pendingUse = false;
+                if (ui.P2pMode && p2p != null && p2p.IsActive)
+                {
+                    p2p.SetLocalInput(0, 0, false);
+                    p2p.ClearLocalUse();
+                }
                 return;
             }
 
@@ -207,16 +223,22 @@ namespace CatchTheTroublemaker
                 if (p2p != null && p2p.IsActive)
                 {
                     Vector3 localIntent = playerInput.ReadIntent();
-                    p2p.SetLocalInput((int)localIntent.x, (int)localIntent.y, localIntent.z > 0.5f);
+                    bool use = playerInput.ConsumeUse();
+                    p2p.SetLocalInput((int)localIntent.x, (int)localIntent.y, localIntent.z > 0.5f, use);
                 }
                 return;
             }
 
+            // Authoritative mode only POSTs on an interval; keep a quick tap until
+            // the next request instead of dropping it between two sends.
+            pendingUse |= playerInput.ConsumeUse();
             if (network == null || Time.unscaledTime < nextInputAt) return;
 
             nextInputAt = Time.unscaledTime + playerInput.SendInterval;
             Vector3 intent = playerInput.ReadIntent();
-            network.SendInput(RoomCode, PlayerId, (int)intent.x, (int)intent.y, intent.z > 0.5f);
+            network.SendInput(RoomCode, PlayerId, (int)intent.x, (int)intent.y,
+                intent.z > 0.5f, pendingUse);
+            pendingUse = false;
         }
 
         /* ----------------------------- phase ----------------------------- */
@@ -226,7 +248,11 @@ namespace CatchTheTroublemaker
             Phase = phase;
             pauseRequestPending = false;
             afterResume = null;
+            playedEvents.Clear();
             SetPaused(false, false);
+            playerInput?.ClearUse();
+            pendingUse = false;
+            if (p2p != null && p2p.IsActive) p2p.ClearLocalUse();
             localGrounded = false;
             ghostAt = 0f;
             ui.ShowPhase(phase);
@@ -570,8 +596,17 @@ namespace CatchTheTroublemaker
             if (snapshot.lobby != null) ApplyLobby(snapshot.lobby);
 
             if (snapshot.events != null)
+            {
+                var fresh = new List<CTTEvent>();
                 foreach (CTTEvent evt in snapshot.events)
+                {
+                    if (!IsFreshEvent(evt)) continue;
+                    fresh.Add(evt);
                     if (IsMyCoinEvent(evt)) CttSfx.Instance?.PlayCoin();
+                    if (evt.type == "freezeRay") CttSfx.Instance?.PlayFreezeRay();
+                }
+                if (fresh.Count > 0) board.PlayRayEffects(fresh.ToArray());
+            }
 
             if (snapshot.status == "playing")
             {
@@ -621,6 +656,17 @@ namespace CatchTheTroublemaker
             foreach (CTTPlayer p in snapshot.players ?? System.Array.Empty<CTTPlayer>())
                 if (p.id == PlayerId) { me = p; break; }
             return me == null || (me.team == "troublemakers" && me.eliminated);
+        }
+
+        /// <summary>
+        /// Events are usually drained once, but a reconnect can replay a snapshot.
+        /// The type/id/timestamp triple identifies a one-shot event across clients.
+        /// </summary>
+        private bool IsFreshEvent(CTTEvent evt)
+        {
+            if (evt == null) return false;
+            string key = evt.type + "|" + evt.id + "|" + evt.now;
+            return playedEvents.Add(key);
         }
 
         /// <summary>

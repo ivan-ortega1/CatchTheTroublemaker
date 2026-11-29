@@ -46,6 +46,20 @@ export const CONFIG = {
   },
   confiscateCooldownMs: 900, // parents cannot vacuum the whole map instantly
 
+  // Freeze Ray: one pickup at a time, usable by either team. The ray travels in
+  // the carrier's last movement direction and stops at the first wall.
+  freezeRay: {
+    firstSpawnMinMs: 8000,
+    firstSpawnMaxMs: 14000,
+    respawnMinMs: 12000,
+    respawnMaxMs: 22000,
+    pickupRadius: 0.65,
+    length: 7.5,
+    hitRadius: 0.55,
+    wallStep: 0.12,
+    freezeMs: 3000,
+  },
+
   maxEvents: 24,
 };
 

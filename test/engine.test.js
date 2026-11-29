@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  Match, generateMap, firstStep, isWall, moveWithCollision,
+  Match, generateMap, firstStep, isWall, moveWithCollision, rayClear,
 } from '../server/engine.js';
 import { CONFIG, ROLE_ORDER } from '../server/config.js';
 
@@ -218,4 +218,115 @@ test('snapshot exposes everything clients and the result endpoint need', () => {
   assert.equal(typeof snap.map.tiles, 'string');
   assert.equal(snap.map.tiles.length, CONFIG.map.cols * CONFIG.map.rows);
   assert.equal(snap.status, 'playing');
+});
+
+function allHumanMatch(id, seed = 11) {
+  return new Match({
+    id, seed, now: NOW,
+    humans: ROLE_ORDER.map((role) => human(`p-${role}`, role)),
+  });
+}
+
+test('rayClear stops at walls but travels through open tiles', () => {
+  const map = { cols: 3, rows: 3, tiles: [1, 1, 1, 1, 0, 0, 1, 0, 0] };
+  assert.equal(rayClear(map, 1.5, 1.5, 1, 0, 1), true);
+  assert.equal(rayClear(map, 1.5, 1.5, -1, 0, 1), false);
+});
+
+test('the Freeze Ray spawns on a random tile and is picked up by either team', () => {
+  const match = allHumanMatch('TFR1');
+  match.coins = [];
+  match.nextFreezeRayAt = NOW;
+  match.tick(NOW, 0.05);
+  assert.ok(match.freezeRay, 'a random Freeze Ray appears when the timer elapses');
+  const item = { ...match.freezeRay };
+
+  const dad = match.getPlayer('p-fatherA');
+  dad.x = item.x;
+  dad.y = item.y;
+  match.tick(NOW + 50, 0.05);
+  assert.equal(dad.hasFreezeRay, true, 'a parent can carry it');
+  assert.equal(match.freezeRay, null);
+  assert.ok(match.nextFreezeRayAt > NOW, 'the next pickup is scheduled after pickup');
+
+
+  const kidMatch = allHumanMatch('TFR1b');
+  kidMatch.coins = [];
+  kidMatch.freezeRay = { x: 8.5, y: 8.5 };
+  const kid = kidMatch.getPlayer('p-troublemakerB');
+  kid.x = 8.5; kid.y = 8.5;
+  kidMatch.tick(NOW, 0.05);
+  assert.equal(kid.hasFreezeRay, true, 'a troublemaker can carry it too');
+  assert.equal(kidMatch.freezeRay, null);
+});
+
+test('firing consumes the ray, freezes only opponents and ignores walls', () => {
+  const match = allHumanMatch('TFR2');
+  match.coins = [];
+  const shooter = match.getPlayer('p-fatherA');
+  const target = match.getPlayer('p-troublemakerA');
+  const ally = match.getPlayer('p-fatherB');
+  shooter.x = 3.5; shooter.y = 3.5;
+  shooter.facingX = 1; shooter.facingY = 0;
+  shooter.hasFreezeRay = true;
+  target.x = 6.5; target.y = 3.5;
+  ally.x = 5.0; ally.y = 3.5;
+  assert.equal(rayClear(match.map, shooter.x, shooter.y, 1, 0, 3), true);
+
+  match.setInput(shooter.id, { dx: 1, dy: 0, sprint: false, use: true }, NOW);
+  assert.equal(shooter.hasFreezeRay, false, 'using the item removes it from inventory');
+  assert.ok(target.frozenUntil > NOW, 'an opponent in the ray is frozen');
+  assert.equal(ally.frozenUntil, 0, 'teammates are never frozen');
+
+  const events = match.drainEvents();
+  assert.ok(events.some((e) => e.type === 'freezeRay' && e.id === shooter.id));
+  assert.ok(events.some((e) => e.type === 'freeze' && e.id === target.id));
+
+  // The ray cannot pass through a wall tile.
+  const blocked = allHumanMatch('TFR2b');
+  blocked.coins = [];
+  const blockShooter = blocked.getPlayer('p-fatherA');
+  const blockTarget = blocked.getPlayer('p-troublemakerA');
+  blockShooter.hasFreezeRay = true;
+  blockShooter.x = 3.5; blockShooter.y = 3.5;
+  blockTarget.x = 20.5; blockTarget.y = 20.5;
+  blocked.map.tiles[Math.floor(4.5) + Math.floor(3.5) * blocked.map.cols] = 1;
+  blocked.setInput(blockShooter.id, { dx: 1, dy: 0, use: true }, NOW);
+  assert.equal(blockTarget.frozenUntil, 0);
+});
+
+test('frozen characters stop moving, show state in snapshots and thaw automatically', () => {
+  const match = allHumanMatch('TFR3');
+  match.coins = [];
+  const kid = match.getPlayer('p-troublemakerB');
+  kid.frozenUntil = NOW + 1000;
+  const before = { x: kid.x, y: kid.y };
+
+  match.setInput(kid.id, { dx: 1, dy: 0 }, NOW + 50);
+  match.tick(NOW + 50, 0.05);
+  assert.deepEqual({ x: kid.x, y: kid.y }, before, 'frozen input never moves the character');
+  const frozen = match.getSnapshot(NOW + 50, false).players.find((p) => p.id === kid.id);
+  assert.equal(frozen.frozen, true);
+  assert.ok(frozen.frozenIn > 0);
+
+  match.setInput(kid.id, { dx: 0, dy: 0 }, NOW + 1100);
+  match.setInput(kid.id, { dx: 1, dy: 0 }, NOW + 1150);
+  match.tick(NOW + 1150, 0.05);
+  assert.ok(kid.x > before.x, 'movement resumes after the freeze expires');
+  const thawed = match.getSnapshot(NOW + 1150, false).players.find((p) => p.id === kid.id);
+  assert.equal(thawed.frozen, false);
+});
+
+test('pause keeps Freeze Ray timers frozen with the match clock', () => {
+  const match = allHumanMatch('TFR4');
+  match.coins = [];
+  const kid = match.getPlayer('p-troublemakerA');
+  kid.frozenUntil = NOW + 3000;
+  match.pause(NOW + 100);
+  match.tick(NOW + 10_000, 0.05);
+  const snap = match.getSnapshot(NOW + 10_000, false);
+  const shown = snap.players.find((p) => p.id === kid.id);
+  assert.equal(shown.frozen, true);
+  assert.equal(shown.frozenIn, 2900);
+  assert.equal(snap.freezeRay, null);
 });

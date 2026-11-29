@@ -27,6 +27,8 @@ const I18N = {
     teamA: 'Family A', teamB: 'Family B', timeLeft: 'Time left', sprint: 'Sprint',
     sprinting: 'SPRINTING!', ready: 'Ready',
     moveHint: 'move', sprintHint: 'sprint', touchHint: 'Touch controls below on mobile',
+    freezeHint: 'freeze ray', freezeShort: 'FREEZE', freezeReady: 'FREEZE RAY READY',
+    freezeHeld: 'FREEZE RAY · fire with F', freezeFrozen: 'FROZEN', freezePickup: 'Freeze Ray picked up',
     sprintShort: 'SPRINT', canvasAria: 'Game map showing both families, coins and obstacles',
     spectatorOut: "You're out — spectating",
     spectatorHint: 'Drag to pan · scroll or +/− to zoom · WASD/arrows pan too',
@@ -69,6 +71,8 @@ const I18N = {
     teamA: 'Família A', teamB: 'Família B', timeLeft: 'Temps restant', sprint: 'Esprint',
     sprinting: 'ESPRINTANT!', ready: 'A punt',
     moveHint: 'moure’s', sprintHint: 'esprintar', touchHint: 'Controls tàctils a sota al mòbil',
+    freezeHint: 'raig congelador', freezeShort: 'CONGELA', freezeReady: 'RAIG CONGELADOR A PUNT',
+    freezeHeld: 'RAIG CONGELADOR · prem F', freezeFrozen: 'CONGELAT', freezePickup: 'Has agafat el raig congelador',
     sprintShort: 'ESPRINT', canvasAria: 'Mapa de la partida amb les dues famílies, monedes i obstacles',
     spectatorOut: 'Ets fora — espectador',
     spectatorHint: 'Arrossega per desplaçar · roda o +/− per ampliar · WASD/fletxes també',
@@ -110,6 +114,42 @@ const dialogueUrl = (id, outcome) => {
   const extension = id === 'JonathanJohnson' ? 'wav' : 'mp3';
   return `/dialogue/Characters/Troublemakers/${id}/Troublemaker/${name}.${extension}`;
 };
+const FALLBACK_FREEZE_ASSETS = {
+  sprite: '/items/SPR_FreezeRay.png',
+  sounds: [
+    '/audio/items/FreezeRay/FreezeRay_SFX_01.mp3',
+    '/audio/items/FreezeRay/FreezeRay_SFX_02.mp3',
+  ],
+};
+const freezeAssets = () => state.items?.freezeRay || FALLBACK_FREEZE_ASSETS;
+
+function freezeRayImage() {
+  const src = freezeAssets().sprite;
+  if (!state.freezeRayImage || state.freezeRayImage.src !== new URL(src, location.href).href) {
+    const img = new Image();
+    img.src = src;
+    state.freezeRayImage = img;
+  }
+  return state.freezeRayImage;
+}
+
+function playFreezeRaySound() {
+  const sounds = freezeAssets().sounds || [];
+  if (!sounds.length) return;
+  // Both exported clips are valid; alternating keeps the effect from feeling static.
+  const index = state.freezeSoundIndex % sounds.length;
+  state.freezeSoundIndex++;
+  const src = sounds[index];
+  const audio = new Audio(src);
+  state.freezeSounds.push(audio);
+  if (state.freezeSounds.length > 8) {
+    const old = state.freezeSounds.shift();
+    old.pause();
+    old.currentTime = 0;
+  }
+  audio.play().catch(() => {});
+}
+
 const FALLBACK_FAMILIES = ['ClassicCaillou', 'EmilyAnderson', 'JonathanJohnson', 'LittleBill']
   .map((id) => ({
     id,
@@ -143,6 +183,10 @@ const state = {
   snapshot: null,
   prevSnapshot: null,
   config: { sprint: { cooldownMs: 6500 } },
+  items: null,
+  freezeRayImage: null,
+  freezeSounds: [],
+  freezeSoundIndex: 0,
   roles: FALLBACK_ROLES,
   families: FALLBACK_FAMILIES,
   screen: 'home',
@@ -156,6 +200,8 @@ const state = {
   lastInputAt: 0,
   renderPositions: new Map(),
   particles: [],
+  rays: [],
+  useRequested: false,
   seenEvents: new Set(),
   lastResult: null,
   dialogueAudio: null,
@@ -564,7 +610,8 @@ function currentIntent() {
 function bindInput() {
   window.addEventListener('keydown', (e) => {
     const key = e.key.toLowerCase();
-    if (state.screen === 'game' && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) e.preventDefault();
+    if (state.screen === 'game' && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'f'].includes(key)) e.preventDefault();
+    if (key === 'f' && !e.repeat && state.screen === 'game') state.useRequested = true;
     state.keys.add(key);
   });
   window.addEventListener('keyup', (e) => state.keys.delete(e.key.toLowerCase()));
@@ -586,15 +633,22 @@ function bindInput() {
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((evt) =>
     sprintBtn.addEventListener(evt, () => { state.touch.sprint = false; sprintBtn.classList.remove('held'); }));
 
+  $('btn-freeze').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (!$('btn-freeze').disabled) state.useRequested = true;
+  });
+
   setInterval(() => {
     if (state.screen !== 'game' || !state.snapshot || !state.code || !state.playerId) return;
     if (isDeadTroublemaker(state.snapshot)) return; // a dead player cannot drive a character during the delay either
     const intent = currentIntent();
-    const sig = `${intent.dx}|${intent.dy}|${intent.sprint}`;
+    const use = state.useRequested;
+    const sig = `${intent.dx}|${intent.dy}|${intent.sprint}|${use ? 1 : 0}`;
     if (sig !== state.lastInputSig || Date.now() - state.lastInputAt > 1200) {
       state.lastInputSig = sig;
       state.lastInputAt = Date.now();
-      api('POST', `/rooms/${state.code}/input`, { playerId: state.playerId, ...intent }).catch(() => {});
+      if (use) state.useRequested = false;
+      api('POST', `/rooms/${state.code}/input`, { playerId: state.playerId, ...intent, use }).catch(() => {});
     }
   }, 60);
 }
@@ -694,6 +748,8 @@ function enterGame() {
   showScreen('game');
   state.renderPositions = new Map();
   state.particles = [];
+  state.rays = [];
+  state.useRequested = false;
   state.lastInputSig = '';
   state.dead = false;
   state.ghostAt = 0;
@@ -730,6 +786,22 @@ function processEvents(events) {
       toast(`${roleName(roleOf(ev.id))}: ${t('caughtToast')} (${ev.dropped})`, 'catch');
     } else if (ev.type === 'confiscate') {
       addParticles(ev.x, ev.y, '#4cc9f0', 6);
+    } else if (ev.type === 'freezeRayPickup') {
+      addParticles(ev.x, ev.y, '#a5f3fc', 10);
+      if (ev.id === state.playerId) toast(t('freezePickup'), 'freeze');
+    } else if (ev.type === 'freezeRay') {
+      const length = state.config.freezeRay?.length || 7.5;
+      state.rays.push({
+        x: ev.x, y: ev.y,
+        dx: Number(ev.facingX) || 0, dy: Number(ev.facingY) || 0,
+        length, expires: performance.now() + 260,
+      });
+      addParticles(ev.x, ev.y, '#a5f3fc', 12);
+      playFreezeRaySound();
+      if (ev.id === state.playerId) toast(t('freezeHeld'), 'freeze');
+    } else if (ev.type === 'freeze') {
+      addParticles(ev.x, ev.y, '#a5f3fc', 14);
+      if (ev.id === state.playerId) toast(t('freezeFrozen'), 'freeze');
     } else if (ev.type === 'finish') {
       addParticles(ev.x || 10, ev.y || 10, '#ffffff', 24);
     }
@@ -881,6 +953,29 @@ function draw(now) {
     ctx.fill();
   }
 
+  // Freeze Ray pickup, drawn from the exported sprite when it finishes loading.
+  if (state.snapshot.freezeRay) {
+    const item = state.snapshot.freezeRay;
+    const x = ox + item.x * scale;
+    const y = oy + item.y * scale;
+    const pulse = 1 + Math.sin(now / 260) * 0.08;
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, scale * 1.1);
+    glow.addColorStop(0, 'rgba(165,243,252,0.55)');
+    glow.addColorStop(1, 'rgba(165,243,252,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - scale * 1.1, y - scale * 1.1, scale * 2.2, scale * 2.2);
+    const img = freezeRayImage();
+    if (img.complete && img.naturalWidth > 0) {
+      const w = scale * 1.25 * pulse;
+      const h = w * (img.naturalHeight / img.naturalWidth);
+      ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
+    } else {
+      ctx.fillStyle = '#a5f3fc';
+      roundRect(ctx, x - scale * 0.28, y - scale * 0.28, scale * 0.56, scale * 0.56, scale * 0.1);
+      ctx.fill();
+    }
+  }
+
   // Players.
   for (const p of state.snapshot.players) {
     if (p.eliminated) continue;
@@ -920,6 +1015,48 @@ function draw(now) {
     }
     ctx.restore();
 
+    // Frozen players carry a translucent ice square just in front of them.
+    if (p.frozen) {
+      const fx = Number(p.facingX) || 0;
+      const fy = Number(p.facingY) || 0;
+      const ix = x + fx * scale * 0.48;
+      const iy = y + fy * scale * 0.48;
+      const half = scale * 0.27;
+      ctx.save();
+      ctx.globalAlpha = 0.48;
+      ctx.fillStyle = '#a5f3fc';
+      ctx.strokeStyle = '#e0faff';
+      ctx.lineWidth = Math.max(1, scale * 0.04);
+      roundRect(ctx, ix - half, iy - half, half * 2, half * 2, scale * 0.05);
+      ctx.fill();
+      ctx.stroke();
+      ctx.globalAlpha = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(ix - half * 0.55, iy - half * 0.55);
+      ctx.lineTo(ix + half * 0.55, iy + half * 0.55);
+      ctx.moveTo(ix + half * 0.55, iy - half * 0.55);
+      ctx.lineTo(ix - half * 0.55, iy + half * 0.55);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (p.hasFreezeRay) {
+      const img = freezeRayImage();
+      const h = scale * 0.4;
+      const w = img.complete && img.naturalWidth > 0
+        ? h * (img.naturalWidth / img.naturalHeight)
+        : h;
+      ctx.save();
+      ctx.globalAlpha = 0.95;
+      if (img.complete && img.naturalWidth > 0) ctx.drawImage(img, x - w / 2, y - scale * 1.25, w, h);
+      else {
+        ctx.fillStyle = '#a5f3fc';
+        roundRect(ctx, x - h / 2, y - scale * 1.25, h, h, scale * 0.05);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     ctx.font = `800 ${Math.max(9, scale * 0.36)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(8,10,28,0.85)';
@@ -937,6 +1074,35 @@ function draw(now) {
       ctx.fillStyle = '#ffd166';
       ctx.fillText(label, x, y - scale * 0.64);
     }
+  }
+
+  // Freeze Ray beams (short-lived, driven by engine events).
+  for (let i = state.rays.length - 1; i >= 0; i--) {
+    const ray = state.rays[i];
+    const life = (ray.expires - now) / 260;
+    if (life <= 0) { state.rays.splice(i, 1); continue; }
+    const len = Math.hypot(ray.dx, ray.dy) || 1;
+    const dx = ray.dx / len;
+    const dy = ray.dy / len;
+    const x1 = ox + ray.x * scale;
+    const y1 = oy + ray.y * scale;
+    const x2 = x1 + dx * ray.length * scale;
+    const y2 = y1 + dy * ray.length * scale;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, life));
+    ctx.strokeStyle = 'rgba(165,243,252,0.95)';
+    ctx.shadowColor = '#67e8f9';
+    ctx.shadowBlur = scale * 0.5;
+    ctx.lineWidth = Math.max(2, scale * 0.18);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = Math.max(1, scale * 0.05);
+    ctx.stroke();
+    ctx.restore();
   }
 
   // Particles.
@@ -966,6 +1132,7 @@ function updateHUD(snap) {
     state.ghostAt = now + GHOST_DELAY_MS;
     state.keys.clear();
     state.touch = {};
+    state.useRequested = false;
     state.lastInputSig = '';
     endSpectatorDrag();
   } else if (!dead && state.dead) {
@@ -979,6 +1146,7 @@ function updateHUD(snap) {
     // Entering/leaving ghost mode: drop held input and start from map centre.
     state.keys.clear();
     state.touch = {};
+    state.useRequested = false;
     state.lastInputSig = '';
     endSpectatorDrag();
     if (spectating) resetSpectatorCamera();
@@ -1041,6 +1209,21 @@ function updateHUD(snap) {
     $('sprint-fill').style.width = `${Math.max(0, 100 - (me.sprintIn / cooldown) * 100)}%`;
     $('sprint-label').textContent = me.sprinting ? t('sprinting') : (me.sprintIn > 0 ? `${t('sprint')} ${(me.sprintIn / 1000).toFixed(1)}s` : t('ready'));
   }
+
+  const freezeEl = $('hud-freeze');
+  const canUse = !!me && !state.dead;
+  $('btn-freeze').disabled = !canUse || !me.hasFreezeRay || !!me.frozen;
+  if (!canUse) {
+    freezeEl.hidden = true;
+  } else if (me.frozen) {
+    freezeEl.hidden = false;
+    freezeEl.textContent = `${t('freezeFrozen')} ${(me.frozenIn / 1000).toFixed(1)}s`;
+  } else if (me.hasFreezeRay) {
+    freezeEl.hidden = false;
+    freezeEl.textContent = t('freezeHeld');
+  } else {
+    freezeEl.hidden = true;
+  }
 }
 
 function showResult(result) {
@@ -1091,6 +1274,7 @@ async function bootstrap() {
   try {
     const cfg = await api('GET', '/config');
     state.config = cfg.config;
+    state.items = cfg.items || null;
     state.roles = cfg.roles;
     state.families = cfg.families || [];
   } catch { /* fall back to built-in values */ }

@@ -44,6 +44,9 @@ namespace CatchTheTroublemaker
         public int TouchX { get; private set; }
         public int TouchY { get; private set; }
         public bool TouchSprint { get; private set; }
+        public bool TouchUse { get; private set; }
+
+        public void ClearTouchUse() => TouchUse = false;
 
         public string PlayerName => nameField != null ? nameField.text : "";
 
@@ -91,14 +94,14 @@ namespace CatchTheTroublemaker
         private Canvas canvas;
         private RectTransform homePanel, lobbyPanel, hudPanel, resultPanel, pausePanel;
         private Text toast, homeStatus, lobbyCodeCaption, lobbyCode, lobbyPlayers, lobbyNames, lobbyHint, familyCaption, familyHint, hudRole, hudLives;
-        private Text hudTimer, hudScoreA, hudScoreB, hudSprint, resultTitle, resultReason, resultStats;
+        private Text hudTimer, hudScoreA, hudScoreB, hudSprint, hudFreeze, resultTitle, resultReason, resultStats;
         private Text spectatorHint;
         private float lastGhostIn;
-        private RectTransform touchPad, sprintButtonRect;
+        private RectTransform touchPad, sprintButtonRect, freezeButtonRect;
         private Image resultSpeakerIcon;
         private Text resultSpeakerLabel;
         private Text modeLabel, serverCaptionLabel, createLabel, p2pKindLabel;
-        private Button modeButton, findButton, testButton, createButton, p2pKindButton, joinButton;
+        private Button modeButton, findButton, testButton, createButton, p2pKindButton, joinButton, freezeButton;
         private InputField nameField, serverField, joinField;
         private readonly Button[] roleButtons = new Button[6];
         private readonly List<Button> familyButtons = new List<Button>();
@@ -422,6 +425,8 @@ namespace CatchTheTroublemaker
 
             hudSprint = CttUi.LabelAt(hudPanel, "Sprint", "", 24, CttUi.Muted,
                 new Vector2(1f, 1f), new Vector2(320, 50), new Vector2(-170, -190));
+            hudFreeze = CttUi.LabelAt(hudPanel, "Freeze", "", 24, CttUi.Accent2,
+                new Vector2(1f, 1f), new Vector2(320, 50), new Vector2(-170, -240));
 
             CttUi.LabelAt(hudPanel, "Hint", CTTConfig.Tr("moveHint", ca), 21, CttUi.Muted,
                 new Vector2(0.5f, 0f), new Vector2(1400, 40), new Vector2(0, 36));
@@ -475,6 +480,13 @@ namespace CatchTheTroublemaker
             hold.Setup(pressed => TouchSprint = pressed);
             CttUi.Label(sprint, "Caption", CTTConfig.Tr("sprint", game != null && game.Catalan),
                 28, CttUi.Background);
+
+            Button freeze = CttUi.Button(hudPanel, "FreezeButton",
+                CTTConfig.Tr("freeze", game != null && game.Catalan),
+                new Color(0.12f, 0.55f, 0.68f, 0.95f), () => TouchUse = true,
+                new Vector2(1f, 0f), new Vector2(260, 120), new Vector2(-180, 290), 28);
+            freezeButton = freeze;
+            freezeButtonRect = freeze.transform as RectTransform;
         }
 
         private void HoldAt(RectTransform parent, string name, Vector2 direction,
@@ -594,12 +606,14 @@ namespace CatchTheTroublemaker
             {
                 TouchX = TouchY = 0;
                 TouchSprint = false;
+                TouchUse = false;
                 Spectating = false;
                 Grounded = false;
                 lastGhostIn = 0f;
                 if (spectatorHint != null) spectatorHint.gameObject.SetActive(false);
                 if (touchPad != null) touchPad.gameObject.SetActive(true);
                 if (sprintButtonRect != null) sprintButtonRect.gameObject.SetActive(true);
+                if (freezeButtonRect != null) freezeButtonRect.gameObject.SetActive(true);
             }
             Toast("");
         }
@@ -726,6 +740,10 @@ namespace CatchTheTroublemaker
             // Controls go away as soon as the player dies, not only when the camera flips.
             if (touchPad != null) touchPad.gameObject.SetActive(!Grounded);
             if (sprintButtonRect != null) sprintButtonRect.gameObject.SetActive(!Grounded);
+            if (freezeButtonRect != null) freezeButtonRect.gameObject.SetActive(!Grounded);
+            if (freezeButton != null) freezeButton.interactable = false;
+            if (hudFreeze != null) hudFreeze.text = "";
+            if (Grounded) TouchUse = false;
             if (spectatorHint != null)
             {
                 spectatorHint.gameObject.SetActive(Grounded);
@@ -787,6 +805,15 @@ namespace CatchTheTroublemaker
                 hudSprint.text = me.sprintIn > 0.01f
                     ? (ca ? "Esprint " : "Sprint ") + me.sprintIn.ToString("0.0") + "s"
                     : CTTConfig.Tr("ready", ca);
+            }
+            if (freezeButton != null) freezeButton.interactable = me.hasFreezeRay && !me.frozen;
+            if (hudFreeze != null)
+            {
+                if (me.frozen)
+                    hudFreeze.text = CTTConfig.Tr("freezeFrozen", ca) + " " + me.frozenIn.ToString("0.0") + "s";
+                else if (me.hasFreezeRay)
+                    hudFreeze.text = CTTConfig.Tr("freezeHeld", ca);
+                else hudFreeze.text = "";
             }
         }
 
