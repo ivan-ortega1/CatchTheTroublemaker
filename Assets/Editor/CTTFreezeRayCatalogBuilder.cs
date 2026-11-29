@@ -4,9 +4,9 @@ using UnityEngine;
 namespace CatchTheTroublemaker.Editor
 {
     /// <summary>
-    /// Runtime code cannot read Assets/Sprites or Assets/Audio directly, so mirror the
-    /// exported Freeze Ray art and both SFX clips under Resources. Run from
-    /// Tools > Catch the Troublemaker > Rebuild Freeze Ray Assets, or use Setup Scene.
+    /// The exact exported PNG and both MP3s are committed under Resources/CTTFreezeRay
+    /// so player builds always load them at runtime. This tool can recreate those copies
+    /// from Assets/Sprites/Items and Assets/Audio/Items/FreezeRay if they are deleted.
     /// </summary>
     public static class CTTFreezeRayCatalogBuilder
     {

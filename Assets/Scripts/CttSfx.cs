@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CatchTheTroublemaker
@@ -16,7 +17,7 @@ namespace CatchTheTroublemaker
         private AudioClip press;
         private AudioClip coin;
         private AudioClip[] freezeClips = System.Array.Empty<AudioClip>();
-        private int freezeClipIndex;
+        private int lastFreezeClip = -1;
 
         private void Awake()
         {
@@ -40,19 +41,31 @@ namespace CatchTheTroublemaker
             hover = hoverClip;
             press = pressClip;
             coin = coinClip;
-            freezeClips = freeze != null && freeze.Length > 0 ? freeze : System.Array.Empty<AudioClip>();
+            var clips = new List<AudioClip>();
+            if (freeze != null)
+                foreach (AudioClip clip in freeze)
+                    if (clip != null) clips.Add(clip);
+            freezeClips = clips.ToArray();
+            if (freezeClips.Length == 0)
+                Debug.LogWarning("[CTT] No Freeze Ray SFX loaded; check Resources/CTTFreezeRay.");
         }
 
         public void PlayHover() => Play(hover);
         public void PlayPress() => Play(press);
         public void PlayCoin() => Play(coin);
 
-        /// <summary>Alternates the two exported Freeze Ray clips so repeated shots vary.</summary>
+        /// <summary>
+        /// Picks one of the two exported clips at random, avoiding an immediate repeat
+        /// so consecutive shots still sound different.
+        /// </summary>
         public void PlayFreezeRay()
         {
             if (freezeClips.Length == 0) return;
-            Play(freezeClips[freezeClipIndex % freezeClips.Length]);
-            freezeClipIndex++;
+            int index = freezeClips.Length == 1 ? 0 : Random.Range(0, freezeClips.Length);
+            if (index == lastFreezeClip && freezeClips.Length > 1)
+                index = (index + 1) % freezeClips.Length;
+            lastFreezeClip = index;
+            Play(freezeClips[index]);
         }
 
         /// <summary>Result voice line; replaces any line still playing.</summary>

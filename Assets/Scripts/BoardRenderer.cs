@@ -89,13 +89,8 @@ namespace CatchTheTroublemaker
         public void Initialize(bool contrast)
         {
             highContrast = contrast;
-            // Setup Scene wires the source PNG directly. Older/hand-built scenes keep
-            // working through the Resources mirror created by the editor builder.
-            if (freezeRaySprite == null)
-            {
-                Sprite[] sprites = Resources.LoadAll<Sprite>("CTTFreezeRay/SPR_FreezeRay");
-                if (sprites != null && sprites.Length > 0) freezeRaySprite = sprites[0];
-            }
+            // Setup Scene wires the source PNG directly; Resources is the fallback.
+            EnsureFreezeRaySprite();
             if (mapKey.Length > 0) RebuildMap();
         }
 
@@ -234,6 +229,15 @@ namespace CatchTheTroublemaker
             }
         }
 
+        private void EnsureFreezeRaySprite()
+        {
+            if (freezeRaySprite != null) return;
+            // The committed Resources copy is the exact exported PNG; Setup Scene may
+            // also wire the source sub-sprite directly. Try both before falling back.
+            Sprite[] sprites = Resources.LoadAll<Sprite>("CTTFreezeRay/SPR_FreezeRay");
+            if (sprites != null && sprites.Length > 0) freezeRaySprite = sprites[0];
+        }
+
         private void UpdateFreezeRay(CTTFreezeRay item)
         {
             if (item == null)
@@ -241,6 +245,7 @@ namespace CatchTheTroublemaker
                 if (freezeRayView != null) freezeRayView.gameObject.SetActive(false);
                 return;
             }
+            EnsureFreezeRaySprite();
             if (freezeRayView == null)
             {
                 var go = new GameObject("FreezeRay", typeof(SpriteRenderer));
@@ -248,14 +253,22 @@ namespace CatchTheTroublemaker
                 freezeRayView = go.GetComponent<SpriteRenderer>();
                 freezeRayView.sharedMaterial = CTTDraw.SpriteMaterial;
                 freezeRayView.sortingOrder = 2;
-                bool imported = freezeRaySprite != null;
-                if (!imported) freezeRaySprite = CTTDraw.Shape("square");
-                freezeRayView.sprite = freezeRaySprite;
-                freezeRayView.color = imported ? Color.white : new Color(0.65f, 0.95f, 1f, 1f);
-                freezeRayView.transform.localScale = Vector3.one * 1.25f;
             }
+
+            bool imported = freezeRaySprite != null;
+            Sprite drawn = imported ? freezeRaySprite : CTTDraw.Shape("square");
+            if (freezeRayView.sprite != drawn) freezeRayView.sprite = drawn;
+            freezeRayView.color = imported ? Color.white : new Color(0.65f, 0.95f, 1f, 1f);
+
+            // The exported PNG is 668x310 at 100 PPU. Normalise it to ~1.25 tiles
+            // wide instead of using raw pixels, and centre it despite its (0,0) pivot.
+            float scale = imported && drawn.bounds.size.x > 0.01f
+                ? 1.25f / drawn.bounds.size.x
+                : 1.25f;
+            freezeRayView.transform.localScale = Vector3.one * scale;
+            Vector3 centre = (drawn.bounds.min + drawn.bounds.max) * 0.5f * scale;
+            freezeRayView.transform.position = TileToWorld(item.x, item.y) - centre;
             freezeRayView.gameObject.SetActive(true);
-            freezeRayView.transform.position = TileToWorld(item.x, item.y);
         }
 
         /// <summary>

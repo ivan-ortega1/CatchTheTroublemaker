@@ -704,13 +704,15 @@ la pausa existent continua congelant temporitzadors i desbloquejos.
   conserva l'intent fins al següent POST (o el passa al lockstep P2P), neteja
   l'input en pausa/grounded i deduplica esdeveniments. `BoardRenderer` mostra
   l'objecte, el quadrat davant del personatge i un feix que s'esfuma.
-- *Setup Scene* assigna directament a `BoardRenderer.freezeRaySprite` el sub-sprite
-  d'`Assets/Sprites/Items/SPR_FreezeRay.png` i a `GameManager.freezeClips` els dos
-  clips d'`Assets/Audio/Items/FreezeRay` en ordre (`SFX_01`, `SFX_02`), així el joc
-  fa servir exactament els fitxers exportats i `CttSfx` alterna entre ells.
-  `CTTFreezeRayCatalogBuilder` a més copia el PNG i els MP3 a
-  `Resources/CTTFreezeRay` com a *fallback* per a escenes fetes a mà; si la còpia
-  falta, el sprite mostra un quadrat de resguard.
+- Els fitxers exactes exportats són còpies byte a byte a
+  `Resources/CTTFreezeRay/SPR_FreezeRay.png` i als dos MP3, així qualsevol *build*
+  els carrega sense dependre de què s'hagi executat l'editor. *Setup Scene* també
+  pot assignar directament el sub-sprite d'`Assets/Sprites/Items/SPR_FreezeRay.png`
+  i els clips d'`Assets/Audio/Items/FreezeRay`. El sprite s'escala a ~1,25 caselles
+  i se centra malgrat el pivot (0,0) de la imatge original.
+- `CttSfx.PlayFreezeRay()` tria a l'atzar entre `FreezeRay_SFX_01.mp3` i
+  `FreezeRay_SFX_02.mp3`, evitant repetir el mateix clip dues vegades seguides.
+  El quadrat cian només apareix si el sprite real no s'ha pogut carregar.
 
 ### Verificació
 
