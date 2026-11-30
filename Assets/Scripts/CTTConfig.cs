@@ -145,6 +145,8 @@ namespace CatchTheTroublemaker
             { "freezeReady", new[] { "FREEZE RAY READY", "RAIG CONGELADOR A PUNT" } },
             { "freezeHeld", new[] { "FREEZE RAY · press F", "RAIG CONGELADOR · prem F" } },
             { "freezeFrozen", new[] { "FROZEN", "CONGELAT" } },
+            { "mealBoost", new[] { "SPEED BOOST", "ACCELERACIÓ" } },
+            { "mealPickup", new[] { "HAPPY MEAL! +1 LIFE", "MENJAR FELIÇ! +1 VIDA" } },
             { "gameOver", new[] { "GAME OVER", "FI DE LA PARTIDA" } },
             { "parentsWin", new[] { "THE PARENTS WIN!", "ELS PARES GUANYEN!" } },
             { "kidsWin", new[] { "ESCAPES WITH THE COINS!", "SE'N SURT AMB LES MONEDES!" } },

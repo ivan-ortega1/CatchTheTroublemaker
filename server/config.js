@@ -64,6 +64,22 @@ export const CONFIG = {
     botUseRange: 4.5,
   },
 
+  // Happy Meal: troublemakers only. Picking one up consumes it immediately,
+  // grants one extra life and a short speed boost. Two can exist on the floor;
+  // a grabbed meal restarts a fresh 12–22s window from a different tile.
+  happyMeal: {
+    maxItems: 2,
+    firstSpawnMinMs: 8000,
+    firstSpawnMaxMs: 14000,
+    respawnMinMs: 12000,
+    respawnMaxMs: 22000,
+    pickupRadius: 0.65,
+    livesGain: 1,
+    speedMultiplier: 1.35,
+    boostMs: 5000,
+    botSeekRadius: 6,
+  },
+
   maxEvents: 24,
 };
 

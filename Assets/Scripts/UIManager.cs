@@ -94,7 +94,7 @@ namespace CatchTheTroublemaker
         private Canvas canvas;
         private RectTransform homePanel, lobbyPanel, hudPanel, resultPanel, pausePanel;
         private Text toast, homeStatus, lobbyCodeCaption, lobbyCode, lobbyPlayers, lobbyNames, lobbyHint, familyCaption, familyHint, hudRole, hudLives;
-        private Text hudTimer, hudScoreA, hudScoreB, hudSprint, hudFreeze, resultTitle, resultReason, resultStats;
+        private Text hudTimer, hudScoreA, hudScoreB, hudSprint, hudFreeze, hudBoost, resultTitle, resultReason, resultStats;
         private Text spectatorHint;
         private float lastGhostIn;
         private RectTransform touchPad, sprintButtonRect, freezeButtonRect;
@@ -427,6 +427,8 @@ namespace CatchTheTroublemaker
                 new Vector2(1f, 1f), new Vector2(320, 50), new Vector2(-170, -190));
             hudFreeze = CttUi.LabelAt(hudPanel, "Freeze", "", 24, CttUi.Accent2,
                 new Vector2(1f, 1f), new Vector2(320, 50), new Vector2(-170, -240));
+            hudBoost = CttUi.LabelAt(hudPanel, "Boost", "", 24, CttUi.Accent,
+                new Vector2(1f, 1f), new Vector2(320, 50), new Vector2(-170, -290));
 
             CttUi.LabelAt(hudPanel, "Hint", CTTConfig.Tr("moveHint", ca), 21, CttUi.Muted,
                 new Vector2(0.5f, 0f), new Vector2(1400, 40), new Vector2(0, 36));
@@ -743,6 +745,7 @@ namespace CatchTheTroublemaker
             if (freezeButtonRect != null) freezeButtonRect.gameObject.SetActive(!Grounded);
             if (freezeButton != null) freezeButton.interactable = false;
             if (hudFreeze != null) hudFreeze.text = "";
+            if (hudBoost != null) hudBoost.text = "";
             if (Grounded) TouchUse = false;
             if (spectatorHint != null)
             {
@@ -814,6 +817,13 @@ namespace CatchTheTroublemaker
                 else if (me.hasFreezeRay)
                     hudFreeze.text = CTTConfig.Tr("freezeHeld", ca);
                 else hudFreeze.text = "";
+            }
+            if (hudBoost != null)
+            {
+                hudBoost.text = me.boosted && ghostInSeconds <= 0f
+                    ? CTTConfig.Tr("mealBoost", ca) + " "
+                        + (Mathf.Max(0f, me.boostIn) / 1000f).ToString("0.0") + "s"
+                    : "";
             }
         }
 

@@ -913,6 +913,32 @@ namespace CatchTheTroublemaker
                     result.Add(evt);
                     continue;
                 }
+                if (evt.type == "happyMealSpawn")
+                {
+                    // happyMealSpawn||x|y|now
+                    evt.id = "";
+                    if (p.Length > 3)
+                    {
+                        float.TryParse(p[2], out evt.x);
+                        float.TryParse(p[3], out evt.y);
+                    }
+                    if (p.Length > 4) long.TryParse(p[4], out evt.now);
+                    result.Add(evt);
+                    continue;
+                }
+                if (evt.type == "happyMealPickup")
+                {
+                    // happyMealPickup|id|x|y|livesGain|now
+                    if (p.Length > 3)
+                    {
+                        float.TryParse(p[2], out evt.x);
+                        float.TryParse(p[3], out evt.y);
+                    }
+                    if (p.Length > 4) int.TryParse(p[4], out evt.value);
+                    if (p.Length > 5) long.TryParse(p[5], out evt.now);
+                    result.Add(evt);
+                    continue;
+                }
 
                 // coin/confiscate/sprint/freezeRayPickup share id|x|y|now.
                 if (p.Length > 2) float.TryParse(p[2], out evt.x);

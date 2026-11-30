@@ -36,6 +36,13 @@ namespace CatchTheTroublemaker
     }
 
     [Serializable]
+    public class CTTHappyMeal
+    {
+        public float x;
+        public float y;
+    }
+
+    [Serializable]
     public class CTTPlayer
     {
         public string id;
@@ -57,6 +64,8 @@ namespace CatchTheTroublemaker
         public bool hasFreezeRay;
         public bool frozen;
         public float frozenIn;
+        public bool boosted;
+        public float boostIn;
         public float facingX;
         public float facingY;
         public bool isBot;
@@ -160,6 +169,7 @@ namespace CatchTheTroublemaker
         public int goal;
         public CTTCoin[] coins;
         public CTTFreezeRay freezeRay;
+        public CTTHappyMeal[] happyMeals;
         public CTTPlayer[] players;
         public CTTEvent[] events;
         public CTTResult result;

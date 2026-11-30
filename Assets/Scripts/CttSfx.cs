@@ -18,6 +18,7 @@ namespace CatchTheTroublemaker
         private AudioClip coin;
         private AudioClip[] freezeClips = System.Array.Empty<AudioClip>();
         private int lastFreezeClip = -1;
+        private AudioClip happyMealClip;
 
         private void Awake()
         {
@@ -36,11 +37,12 @@ namespace CatchTheTroublemaker
         }
 
         public void Configure(AudioClip hoverClip, AudioClip pressClip, AudioClip coinClip,
-            AudioClip[] freeze = null)
+            AudioClip[] freeze = null, AudioClip mealClip = null)
         {
             hover = hoverClip;
             press = pressClip;
             coin = coinClip;
+            happyMealClip = mealClip;
             var clips = new List<AudioClip>();
             if (freeze != null)
                 foreach (AudioClip clip in freeze)
@@ -48,11 +50,14 @@ namespace CatchTheTroublemaker
             freezeClips = clips.ToArray();
             if (freezeClips.Length == 0)
                 Debug.LogWarning("[CTT] No Freeze Ray SFX loaded; check Resources/CTTFreezeRay.");
+            if (happyMealClip == null)
+                Debug.LogWarning("[CTT] No Happy Meal SFX loaded; check Resources/CTTHappyMeal.");
         }
 
         public void PlayHover() => Play(hover);
         public void PlayPress() => Play(press);
         public void PlayCoin() => Play(coin);
+        public void PlayHappyMeal() => Play(happyMealClip);
 
         /// <summary>
         /// Picks one of the two exported clips at random, avoiding an immediate repeat

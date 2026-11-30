@@ -217,6 +217,12 @@ export class Match {
     this.nextCoinId = 1;
     this.freezeRay = null;
     this.scheduleFreezeRay(now, true);
+    this.happyMeals = [];
+    this.nextHappyMealAt = [];
+    this.lastHappyMealAt = [];
+    for (let slot = 0; slot < CONFIG.happyMeal.maxItems; slot++) {
+      this.scheduleHappyMeal(now, true, slot);
+    }
     this.spawnable = [];
     for (let i = 0; i < this.map.tiles.length; i++) {
       if (this.map.tiles[i] === 1 || this.map.reachable[i] !== 1) continue;
@@ -278,6 +284,7 @@ export class Match {
       hasFreezeRay: false,
       useHeld: false,
       frozenUntil: 0,
+      boostUntil: 0,
       connected: !human.isBot,
       nextThink: 0,
     };
@@ -331,6 +338,73 @@ export class Match {
     });
     this.freezeRay = null;
     this.scheduleFreezeRay(now);
+  }
+
+  scheduleHappyMeal(now, first, slot) {
+    const cfg = CONFIG.happyMeal;
+    const min = first ? cfg.firstSpawnMinMs : cfg.respawnMinMs;
+    const max = first ? cfg.firstSpawnMaxMs : cfg.respawnMaxMs;
+    this.nextHappyMealAt[slot] = now + min + this.itemRand() * (max - min);
+  }
+
+  spawnHappyMeal(now, slot) {
+    if (this.happyMeals.some((m) => m.slot === slot) || this.spawnable.length === 0) return;
+    let chosen = null;
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const idx = this.spawnable[Math.floor(this.itemRand() * this.spawnable.length)];
+      const x = (idx % this.map.cols) + 0.5;
+      const y = ((idx / this.map.cols) | 0) + 0.5;
+      const occupied = this.players.some((p) =>
+        !p.eliminated && now >= p.respawnAt && Math.hypot(p.x - x, p.y - y) < 3);
+      const duplicate = this.happyMeals.some((m) => Math.hypot(m.x - x, m.y - y) < 0.5)
+        || this.sameHappyMealPoint(this.lastHappyMealAt[slot], x, y)
+        || (this.freezeRay && Math.hypot(this.freezeRay.x - x, this.freezeRay.y - y) < 0.5);
+      if (!occupied && !duplicate) { chosen = idx; break; }
+    }
+    if (chosen === null) {
+      // Even when every candidate is near an actor, never farm the tile that
+      // was just consumed if any other spawnable tile exists.
+      const alternatives = this.spawnable.filter((idx) => {
+        const x = (idx % this.map.cols) + 0.5;
+        const y = ((idx / this.map.cols) | 0) + 0.5;
+        return !this.sameHappyMealPoint(this.lastHappyMealAt[slot], x, y)
+          && !this.happyMeals.some((m) => Math.hypot(m.x - x, m.y - y) < 0.5)
+          && !(this.freezeRay && Math.hypot(this.freezeRay.x - x, this.freezeRay.y - y) < 0.5);
+      });
+      const pool = alternatives.length > 0 ? alternatives : this.spawnable;
+      chosen = pool[Math.floor(this.itemRand() * pool.length)];
+    }
+    const meal = {
+      slot,
+      x: (chosen % this.map.cols) + 0.5,
+      y: ((chosen / this.map.cols) | 0) + 0.5,
+    };
+    this.happyMeals.push(meal);
+    this.events.push({
+      type: 'happyMealSpawn', x: meal.x, y: meal.y, now,
+    });
+  }
+
+  sameHappyMealPoint(point, x, y) {
+    return !!point && Math.abs(point.x - x) < 0.01 && Math.abs(point.y - y) < 0.01;
+  }
+
+  pickupHappyMeal(player, meal, now) {
+    const cfg = CONFIG.happyMeal;
+    const index = this.happyMeals.indexOf(meal);
+    if (index < 0 || player.team !== 'troublemakers' || player.eliminated
+        || now < player.respawnAt || now < player.frozenUntil) return;
+    this.happyMeals.splice(index, 1);
+    this.lastHappyMealAt[meal.slot] = { x: meal.x, y: meal.y };
+    player.lives += cfg.livesGain;
+    player.boostUntil = now + cfg.boostMs;
+    this.events.push({
+      type: 'happyMealPickup', id: player.id, x: meal.x, y: meal.y,
+      value: cfg.livesGain, now,
+    });
+    // A fresh full window starts from the grab; the next meal is placed on a
+    // different tile, so the same square is never farmed twice in a row.
+    this.scheduleHappyMeal(now, false, meal.slot);
   }
 
   rayHitsTarget(shooter, target, dx, dy, now) {
@@ -482,6 +556,20 @@ export class Match {
       return;
     }
 
+    // Only kids can eat a Happy Meal, so parent bots ignore it entirely.
+    if (p.team === 'troublemakers' && !p.eliminated && now >= p.respawnAt) {
+      let meal = null;
+      let mealDist = Infinity;
+      for (const m of this.happyMeals) {
+        const dist = Math.hypot(m.x - p.x, m.y - p.y);
+        if (dist < mealDist) { mealDist = dist; meal = m; }
+      }
+      if (meal && mealDist <= CONFIG.happyMeal.botSeekRadius) {
+        p.intent = firstStep(this.map, p, meal);
+        return;
+      }
+    }
+
     if (p.team === 'parents') {
       const child = this.players.find((q) =>
         q.team === 'troublemakers' && q.family === p.family && !q.eliminated);
@@ -549,12 +637,19 @@ export class Match {
       this.spawnFreezeRay(now);
     }
 
+    // Each Happy Meal slot owns its own timer, so at most two can be on the map.
+    for (let slot = 0; slot < CONFIG.happyMeal.maxItems; slot++) {
+      if (this.happyMeals.some((m) => m.slot === slot)) continue;
+      if (now >= this.nextHappyMealAt[slot]) this.spawnHappyMeal(now, slot);
+    }
+
     for (const p of this.players) {
       if (p.isBot) this.thinkBot(p, now);
       if (p.eliminated || now < p.respawnAt || now < p.frozenUntil) continue;
-      const mult = now < p.sprintUntil
+      let mult = now < p.sprintUntil
         ? (p.team === 'parents' ? CONFIG.sprint.multiplierParents : CONFIG.sprint.multiplierTroublemakers)
         : 1;
+      if (now < p.boostUntil) mult *= CONFIG.happyMeal.speedMultiplier;
       moveWithCollision(p, p.intent, CONFIG.speed[p.team] * mult, dt, this.map);
     }
 
@@ -564,6 +659,18 @@ export class Match {
         if (Math.hypot(this.freezeRay.x - p.x, this.freezeRay.y - p.y)
             > CONFIG.freezeRay.pickupRadius) continue;
         this.pickupFreezeRay(p, now);
+        break;
+      }
+    }
+
+    // Happy Meals are consumed on contact and only by the kids who need them.
+    for (let i = this.happyMeals.length - 1; i >= 0; i--) {
+      const meal = this.happyMeals[i];
+      for (const p of this.players) {
+        if (p.team !== 'troublemakers' || p.eliminated || now < p.respawnAt
+            || now < p.frozenUntil) continue;
+        if (Math.hypot(meal.x - p.x, meal.y - p.y) > CONFIG.happyMeal.pickupRadius) continue;
+        this.pickupHappyMeal(p, meal, now);
         break;
       }
     }
@@ -641,6 +748,7 @@ export class Match {
       child.intent = { dx: 0, dy: 0 };
     }
     child.frozenUntil = 0;
+    child.boostUntil = 0; // a grounded kid starts the next life at normal speed
   }
 
   checkWin(now) {
@@ -710,6 +818,7 @@ export class Match {
       freezeRay: this.freezeRay
         ? { x: round2(this.freezeRay.x), y: round2(this.freezeRay.y) }
         : null,
+      happyMeals: this.happyMeals.map((m) => ({ x: round2(m.x), y: round2(m.y) })),
       players: this.players.map((p) => ({
         id: p.id,
         name: p.name,
@@ -730,6 +839,8 @@ export class Match {
         hasFreezeRay: p.hasFreezeRay,
         frozen: now < p.frozenUntil,
         frozenIn: Math.max(0, p.frozenUntil - now),
+        boosted: now < p.boostUntil,
+        boostIn: Math.max(0, p.boostUntil - now),
         facingX: round2(p.facingX),
         facingY: round2(p.facingY),
         isBot: p.isBot,

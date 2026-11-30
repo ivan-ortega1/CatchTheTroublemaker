@@ -28,6 +28,7 @@ namespace CatchTheTroublemaker
         private readonly List<SpriteRenderer> coinViews = new List<SpriteRenderer>();
         private readonly Dictionary<string, PlayerView> players = new Dictionary<string, PlayerView>();
         private SpriteRenderer freezeRayView;
+        private readonly List<SpriteRenderer> happyMealViews = new List<SpriteRenderer>();
 
         [Header("Freeze Ray")]
         [Tooltip("Assets/Sprites/Items/SPR_FreezeRay.png, wired by Setup Scene.")]
@@ -39,6 +40,10 @@ namespace CatchTheTroublemaker
         private const float RayLife = 0.28f;
         private readonly List<SpriteRenderer> rayBeams = new List<SpriteRenderer>();
         private readonly List<float> rayExpires = new List<float>();
+
+        [Header("Happy Meal")]
+        [Tooltip("Assets/Sprites/Items/SPR_HappyMeal.png, wired by Setup Scene.")]
+        public Sprite happyMealSprite;
 
         private int cols = 1;
         private int rows = 1;
@@ -68,6 +73,7 @@ namespace CatchTheTroublemaker
             public SpriteRenderer body;
             public SpriteRenderer outline;
             public GameObject frozen;
+            public GameObject boost;
             public Sprite sprite;
         }
 
@@ -94,6 +100,7 @@ namespace CatchTheTroublemaker
             // Setup Scene wires the source PNGs directly; Resources is the fallback.
             EnsureFreezeRaySprite();
             EnsureFrozenSprite();
+            EnsureHappyMealSprite();
             if (mapKey.Length > 0) RebuildMap();
         }
 
@@ -142,6 +149,7 @@ namespace CatchTheTroublemaker
             players.Clear();
             foreach (var coin in coinViews) if (coin != null) coin.gameObject.SetActive(false);
             if (freezeRayView != null) freezeRayView.gameObject.SetActive(false);
+            foreach (var meal in happyMealViews) if (meal != null) meal.gameObject.SetActive(false);
             foreach (var beam in rayBeams) if (beam != null) Destroy(beam.gameObject);
             rayBeams.Clear();
             rayExpires.Clear();
@@ -182,6 +190,7 @@ namespace CatchTheTroublemaker
             if (mapKey.Length == 0) return;
             UpdateCoins(snapshot.coins);
             UpdateFreezeRay(snapshot.freezeRay);
+            UpdateHappyMeals(snapshot.happyMeals);
             UpdatePlayers(snapshot.players);
         }
 
@@ -246,6 +255,50 @@ namespace CatchTheTroublemaker
             if (frozenSprite != null) return;
             Sprite[] sprites = Resources.LoadAll<Sprite>("CTTFreezeRay/SPR_FrozenCharacter_IceCube");
             if (sprites != null && sprites.Length > 0) frozenSprite = sprites[0];
+        }
+
+        private void EnsureHappyMealSprite()
+        {
+            if (happyMealSprite != null) return;
+            Sprite[] sprites = Resources.LoadAll<Sprite>("CTTHappyMeal/SPR_HappyMeal");
+            if (sprites != null && sprites.Length > 0) happyMealSprite = sprites[0];
+        }
+
+        private void UpdateHappyMeals(CTTHappyMeal[] meals)
+        {
+            EnsureHappyMealSprite();
+            int needed = meals != null ? meals.Length : 0;
+            while (happyMealViews.Count < needed)
+            {
+                var go = new GameObject("HappyMeal", typeof(SpriteRenderer));
+                go.transform.SetParent(transform, false);
+                var sr = go.GetComponent<SpriteRenderer>();
+                sr.sharedMaterial = CTTDraw.SpriteMaterial;
+                sr.sortingOrder = 2;
+                happyMealViews.Add(sr);
+            }
+
+            bool imported = happyMealSprite != null;
+            Sprite drawn = imported ? happyMealSprite : CTTDraw.Shape("square");
+            for (int i = 0; i < happyMealViews.Count; i++)
+            {
+                bool visible = i < needed;
+                SpriteRenderer view = happyMealViews[i];
+                view.gameObject.SetActive(visible);
+                if (!visible) continue;
+
+                if (view.sprite != drawn) view.sprite = drawn;
+                view.color = imported ? Color.white : new Color(1f, 0.82f, 0.4f, 1f);
+
+                // The exported PNG is 510x603 at 100 PPU with a (0,0) pivot.
+                // Normalise it to ~0.95 tiles wide and centre it on the tile.
+                float scale = imported && drawn.bounds.size.x > 0.01f
+                    ? 0.95f / drawn.bounds.size.x
+                    : 0.95f;
+                view.transform.localScale = Vector3.one * scale;
+                Vector3 centre = (drawn.bounds.min + drawn.bounds.max) * 0.5f * scale;
+                view.transform.position = TileToWorld(meals[i].x, meals[i].y) - centre;
+            }
         }
 
         private void UpdateFreezeRay(CTTFreezeRay item)
@@ -348,6 +401,9 @@ namespace CatchTheTroublemaker
                 // The exported ice cube sits directly over the character sprite.
                 if (view.frozen != null) view.frozen.SetActive(p.frozen);
 
+                // Happy Meal boost marker: a small gold badge above the actor.
+                if (view.boost != null) view.boost.SetActive(p.boosted);
+
                 // A thin white silhouette frame is the only marker for the local player.
                 view.outline.gameObject.SetActive(p.id == followId);
             }
@@ -392,9 +448,21 @@ namespace CatchTheTroublemaker
             frozenObject.transform.localScale = Vector3.one * 0.32f;
             frozenObject.SetActive(false);
 
+            var boostObject = new GameObject("Boost", typeof(SpriteRenderer));
+            boostObject.transform.SetParent(root.transform, false);
+            var boostRenderer = boostObject.GetComponent<SpriteRenderer>();
+            boostRenderer.sharedMaterial = CTTDraw.SpriteMaterial;
+            boostRenderer.sprite = CTTDraw.Shape("square");
+            boostRenderer.color = new Color(1f, 0.82f, 0.4f, 0.85f);
+            boostRenderer.sortingOrder = 4;
+            boostObject.transform.localScale = Vector3.one * 0.14f;
+            boostObject.transform.localPosition = new Vector3(0f, 0.62f, -0.03f);
+            boostObject.SetActive(false);
+
             var view = new PlayerView
             {
                 root = root, body = body, outline = outline, frozen = frozenObject,
+                boost = boostObject,
             };
             ApplyActorSprite(view, CTTCharacterCatalog.SpriteForRole(familyIds, p.role),
                 CTTConfig.ColorOf(p.role, highContrast));

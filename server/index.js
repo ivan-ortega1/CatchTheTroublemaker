@@ -327,6 +327,10 @@ async function handleApi(req, res, parts, url) {
             '/audio/items/FreezeRay/FreezeRay_SFX_02.mp3',
           ],
         },
+        happyMeal: {
+          sprite: '/items/SPR_HappyMeal.png',
+          sounds: ['/audio/items/SFX_HappyMeal.mp3'],
+        },
       },
       effects: {
         frozen: '/effects/SPR_FrozenCharacter_IceCube.png',

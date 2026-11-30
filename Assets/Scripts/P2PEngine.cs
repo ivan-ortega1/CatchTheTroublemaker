@@ -51,6 +51,18 @@ namespace CatchTheTroublemaker
         public const int FreezeRayFreezeMs = 3000;
         public const float FreezeRayBotSeekRadius = 6f;
         public const float FreezeRayBotUseRange = 4.5f;
+
+        // Mirrors CONFIG.happyMeal in server/config.js.
+        public const int HappyMealMaxItems = 2;
+        public const int HappyMealFirstSpawnMinMs = 8000;
+        public const int HappyMealFirstSpawnMaxMs = 14000;
+        public const int HappyMealRespawnMinMs = 12000;
+        public const int HappyMealRespawnMaxMs = 22000;
+        public const float HappyMealPickupRadius = 0.65f;
+        public const int HappyMealLivesGain = 1;
+        public const float HappyMealSpeedMultiplier = 1.35f;
+        public const int HappyMealBoostMs = 5000;
+        public const float HappyMealBotSeekRadius = 6f;
         public const int MaxEvents = 24;
 
         public static string[] RoleOrder => CTTConfig.RoleOrder;
@@ -114,6 +126,7 @@ namespace CatchTheTroublemaker
             public bool eliminated;
             public long respawnAt, graceUntil, nextConfiscateAt, nextThink;
             public long frozenUntil;
+            public long boostUntil;
             public float facingX, facingY;
             public bool hasFreezeRay, useHeld;
             public bool connected = true;
@@ -124,6 +137,12 @@ namespace CatchTheTroublemaker
             public int id;
             public float x, y;
             public long activeAt, spawnAt;
+        }
+
+        private sealed class HappyMeal
+        {
+            public int slot;
+            public float x, y;
         }
 
         private sealed class MatchResult
@@ -140,6 +159,9 @@ namespace CatchTheTroublemaker
         private readonly Map map;
         private readonly List<Player> players = new List<Player>();
         private readonly List<Coin> coins = new List<Coin>();
+        private readonly List<HappyMeal> happyMeals = new List<HappyMeal>();
+        private readonly long[] nextHappyMealAt = new long[P2PConfig.HappyMealMaxItems];
+        private readonly Vector2?[] lastHappyMealAt = new Vector2?[P2PConfig.HappyMealMaxItems];
         private readonly List<long> respawns = new List<long>();
         private readonly List<int> spawnable = new List<int>();
         private readonly List<string> events = new List<string>();
@@ -180,6 +202,8 @@ namespace CatchTheTroublemaker
             rng = seed ^ 0x9e3779b9u;
             itemRng = seed ^ 0x51f0e7a3u;
             ScheduleFreezeRay(now, true);
+            for (int slot = 0; slot < P2PConfig.HappyMealMaxItems; slot++)
+                ScheduleHappyMeal(now, true, slot);
 
             foreach (P2PHuman human in humans) players.Add(MakePlayer(human));
             foreach (string role in P2PConfig.RoleOrder)
@@ -497,6 +521,96 @@ namespace CatchTheTroublemaker
             ScheduleFreezeRay(now);
         }
 
+        private void ScheduleHappyMeal(long now, bool first, int slot)
+        {
+            long min = first ? P2PConfig.HappyMealFirstSpawnMinMs : P2PConfig.HappyMealRespawnMinMs;
+            long max = first ? P2PConfig.HappyMealFirstSpawnMaxMs : P2PConfig.HappyMealRespawnMaxMs;
+            nextHappyMealAt[slot] = now + min + (long)(RandStatic(ref itemRng) * (max - min));
+        }
+
+        private static bool SameHappyMealPoint(Vector2? point, float x, float y)
+        {
+            return point.HasValue
+                && Mathf.Abs(point.Value.x - x) < 0.01f
+                && Mathf.Abs(point.Value.y - y) < 0.01f;
+        }
+
+        private void SpawnHappyMeal(long now, int slot)
+        {
+            foreach (HappyMeal m in happyMeals) if (m.slot == slot) return;
+            if (spawnable.Count == 0) return;
+
+            int chosen = -1;
+            for (int attempt = 0; attempt < 16; attempt++)
+            {
+                int idx = spawnable[(int)(RandStatic(ref itemRng) * spawnable.Count)];
+                float x = (idx % map.cols) + 0.5f;
+                float y = (idx / map.cols) + 0.5f;
+                bool occupied = false;
+                foreach (Player p in players)
+                {
+                    if (p.eliminated || now < p.respawnAt) continue;
+                    if (Dist(p.x, p.y, x, y) < 3f) { occupied = true; break; }
+                }
+
+                bool duplicate = SameHappyMealPoint(lastHappyMealAt[slot], x, y);
+                if (!duplicate && freezeRay != null && Dist(freezeRay.x, freezeRay.y, x, y) < 0.5f)
+                    duplicate = true;
+                if (!duplicate)
+                {
+                    foreach (HappyMeal m in happyMeals)
+                    {
+                        if (Dist(m.x, m.y, x, y) < 0.5f) { duplicate = true; break; }
+                    }
+                }
+                if (!occupied && !duplicate) { chosen = idx; break; }
+            }
+            if (chosen < 0)
+            {
+                // Even when every candidate is near an actor, never farm the
+                // tile that was just consumed if another spawnable tile exists.
+                var alternatives = new List<int>();
+                foreach (int idx in spawnable)
+                {
+                    float x = (idx % map.cols) + 0.5f;
+                    float y = (idx / map.cols) + 0.5f;
+                    bool usable = !SameHappyMealPoint(lastHappyMealAt[slot], x, y)
+                                  && !(freezeRay != null && Dist(freezeRay.x, freezeRay.y, x, y) < 0.5f);
+                    if (usable)
+                    {
+                        foreach (HappyMeal m in happyMeals)
+                            if (Dist(m.x, m.y, x, y) < 0.5f) { usable = false; break; }
+                    }
+                    if (usable) alternatives.Add(idx);
+                }
+                var pool = alternatives.Count > 0 ? alternatives : spawnable;
+                chosen = pool[(int)(RandStatic(ref itemRng) * pool.Count)];
+            }
+
+            var meal = new HappyMeal
+            {
+                slot = slot,
+                x = (chosen % map.cols) + 0.5f,
+                y = (chosen / map.cols) + 0.5f,
+            };
+            happyMeals.Add(meal);
+            events.Add("happyMealSpawn||" + meal.x + "|" + meal.y + "|" + now);
+        }
+
+        private void PickupHappyMeal(Player player, HappyMeal meal, long now)
+        {
+            int index = happyMeals.IndexOf(meal);
+            if (index < 0 || player.team != "troublemakers" || player.eliminated
+                || now < player.respawnAt || now < player.frozenUntil) return;
+            happyMeals.RemoveAt(index);
+            lastHappyMealAt[meal.slot] = new Vector2(meal.x, meal.y);
+            player.lives += P2PConfig.HappyMealLivesGain;
+            player.boostUntil = now + P2PConfig.HappyMealBoostMs;
+            events.Add("happyMealPickup|" + player.id + "|" + meal.x + "|" + meal.y + "|"
+                       + P2PConfig.HappyMealLivesGain + "|" + now);
+            ScheduleHappyMeal(now, false, meal.slot);
+        }
+
         private bool RayHitsTarget(Player shooter, Player target, float dx, float dy, long now)
         {
             if (target.id == shooter.id || target.team == shooter.team) return false;
@@ -640,6 +754,25 @@ namespace CatchTheTroublemaker
                 return;
             }
 
+            // Only kids can eat a Happy Meal, so parent bots ignore it entirely.
+            if (p.team == "troublemakers" && !p.eliminated && now >= p.respawnAt)
+            {
+                HappyMeal meal = null;
+                float mealDist = float.PositiveInfinity;
+                foreach (HappyMeal m in happyMeals)
+                {
+                    float dist = Dist(m.x, m.y, p.x, p.y);
+                    if (dist < mealDist) { mealDist = dist; meal = m; }
+                }
+                if (meal != null && mealDist <= P2PConfig.HappyMealBotSeekRadius)
+                {
+                    Vector2 step = FirstStepTo(p, new Vector2(meal.x, meal.y));
+                    p.intentX = step.x;
+                    p.intentY = step.y;
+                    return;
+                }
+            }
+
             if (p.team == "parents")
             {
                 Player child = null;
@@ -727,6 +860,14 @@ namespace CatchTheTroublemaker
                 if (!carried && now >= nextFreezeRayAt) SpawnFreezeRay(now);
             }
 
+            // Each Happy Meal slot owns its own timer, so at most two can be on the map.
+            for (int slot = 0; slot < P2PConfig.HappyMealMaxItems; slot++)
+            {
+                bool spawned = false;
+                foreach (HappyMeal m in happyMeals) if (m.slot == slot) { spawned = true; break; }
+                if (!spawned && now >= nextHappyMealAt[slot]) SpawnHappyMeal(now, slot);
+            }
+
             foreach (Player p in players)
             {
                 if (p.isBot) Think(p, now);
@@ -734,6 +875,7 @@ namespace CatchTheTroublemaker
                 float mult = now < p.sprintUntil
                     ? (p.team == "parents" ? P2PConfig.SprintMultiplierParents : P2PConfig.SprintMultiplierTroublemakers)
                     : 1f;
+                if (now < p.boostUntil) mult *= P2PConfig.HappyMealSpeedMultiplier;
                 float speed = (p.team == "parents" ? P2PConfig.SpeedParents : P2PConfig.SpeedTroublemakers) * mult;
                 Move(p, p.intentX, p.intentY, speed, dt);
             }
@@ -745,6 +887,19 @@ namespace CatchTheTroublemaker
                     if (p.eliminated || now < p.respawnAt || now < p.frozenUntil) continue;
                     if (Dist(freezeRay.x, freezeRay.y, p.x, p.y) > P2PConfig.FreezeRayPickupRadius) continue;
                     PickupFreezeRay(p, now);
+                    break;
+                }
+            }
+
+            // Happy Meals are consumed on contact and only by the kids who need them.
+            for (int i = happyMeals.Count - 1; i >= 0; i--)
+            {
+                HappyMeal meal = happyMeals[i];
+                foreach (Player p in players)
+                {
+                    if (p.team != "troublemakers" || p.eliminated || now < p.respawnAt || now < p.frozenUntil) continue;
+                    if (Dist(meal.x, meal.y, p.x, p.y) > P2PConfig.HappyMealPickupRadius) continue;
+                    PickupHappyMeal(p, meal, now);
                     break;
                 }
             }
@@ -825,6 +980,7 @@ namespace CatchTheTroublemaker
                 child.intentX = child.intentY = 0f;
             }
             child.frozenUntil = 0L;
+            child.boostUntil = 0L;
         }
 
         private void CheckWin(long now)
@@ -895,6 +1051,10 @@ namespace CatchTheTroublemaker
                 if (now >= c.activeAt)
                     coinList.Add(new CTTCoin { id = c.id, x = Round2(c.x), y = Round2(c.y) });
 
+            var mealList = new List<CTTHappyMeal>();
+            foreach (HappyMeal m in happyMeals)
+                mealList.Add(new CTTHappyMeal { x = Round2(m.x), y = Round2(m.y) });
+
             var playerList = new List<CTTPlayer>();
             foreach (Player p in players)
                 playerList.Add(new CTTPlayer
@@ -918,6 +1078,8 @@ namespace CatchTheTroublemaker
                     hasFreezeRay = p.hasFreezeRay,
                     frozen = now < p.frozenUntil,
                     frozenIn = Math.Max(0L, p.frozenUntil - now),
+                    boosted = now < p.boostUntil,
+                    boostIn = Math.Max(0L, p.boostUntil - now),
                     facingX = Round2(p.facingX),
                     facingY = Round2(p.facingY),
                     isBot = p.isBot,
@@ -936,6 +1098,7 @@ namespace CatchTheTroublemaker
                 {
                     x = Round2(freezeRay.x), y = Round2(freezeRay.y),
                 },
+                happyMeals = mealList.ToArray(),
                 players = playerList.ToArray(),
                 result = CttResult,
             };

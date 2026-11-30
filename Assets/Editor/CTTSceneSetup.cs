@@ -49,8 +49,9 @@ namespace CatchTheTroublemaker.Editor
 
         private static void Setup(UnityEngine.SceneManagement.Scene scene)
         {
-            // Make the runtime Freeze Ray copies available before wiring the scene.
+            // Make the runtime item copies available before wiring the scene.
             CTTFreezeRayCatalogBuilder.Rebuild();
+            CTTHappyMealCatalogBuilder.Rebuild();
             ConfigureCamera();
             ConfigureEventSystem();
 
@@ -90,6 +91,14 @@ namespace CatchTheTroublemaker.Editor
                 manager.freezeClips == null || manager.freezeClips.Length != 2 ||
                 manager.freezeClips[0] == null || manager.freezeClips[1] == null)
                 Debug.LogWarning("[CTT] Freeze Ray sprite, ice cube or one of its two SFX clips is missing.");
+
+            AudioClip mealClip = CTTHappyMealCatalogBuilder.LoadClip();
+            board.happyMealSprite = CTTHappyMealCatalogBuilder.LoadSprite();
+            manager.happyMealClips = mealClip == null
+                ? System.Array.Empty<AudioClip>()
+                : new[] { mealClip };
+            if (board.happyMealSprite == null || mealClip == null)
+                Debug.LogWarning("[CTT] Happy Meal sprite or SFX is missing.");
 
             EditorUtility.SetDirty(manager);
             EditorUtility.SetDirty(board);

@@ -732,3 +732,67 @@ la pausa existent continua congelant temporitzadors i desbloquejos.
 - Roslyn d'Unity 6: **0 errors**.
 - E2E de navegador: sprite, cub de gel i `FreezeRay_SFX_01.mp3` carregats amb
   HTTP 200, recollida i tret amb `F` sense errors de consola.
+
+## 20. Happy Meal per als entremaliats
+
+> "A new Happy Meal pickup must appear randomly like the Freeze Ray. Only
+> troublemakers can collect it: it gives one extra life and a temporary speed
+> boost. At most two can exist at once, and a grabbed one restarts its respawn
+> cooldown on a different tile. Use the exported sprite and audio."
+
+### Decisió
+
+És un objecte de consum, no d'inventari: en tocar-lo desapareix, suma una vida
+i activa una acceleració temporal. El servidor (i el motor lockstep P2P) continua
+sent l'únic que decideix aparició, restricció d'equip, vides i velocitat; els
+clients només dibuixen l'estat. No cal cap tecla ni botó nou perquè la recollida
+és per contacte, igual que les monedes. El temporitzador usa el rellotge de
+partida, així que la pausa autoritativa el congela.
+
+### Canvis
+
+- `server/config.js` afegeix `happyMeal`: dues caselles itinerants, primera
+  aparició 8–14 s, reaparició 12–22 s després de cada recollida, radi 0,65,
+  `+1` vida, multiplicador `1.35` durant 5 s i radi de cerca de bots 6. El mateix
+  RNG determinista de l'objecte manté separats els temporitzadors de les dues
+  caselles.
+- `server/engine.js` emet `happyMealSpawn` i `happyMealPickup`, guarda
+  `lastHappyMealAt[slot]` per evitar la casella acabada de consumir i exposa
+  `happyMeals[]`, `boosted` i `boostIn` al snapshot. Només els
+  troublemakers actius i no congelats poden recollir-les; els pares les ignoren.
+  En ser agafat, el nen perd l'acceleració juntament amb la vida.
+- `P2PEngine.cs` i `P2PGame.cs` porten exactament les mateixes regles al mode
+  P2P Solo/Multi amb el RNG propi i esdeveniments positionals
+  `happyMealSpawn||x|y|now` i `happyMealPickup|id|x|y|lives|now`, analitzats
+  amb branques dedicades per no confondre el valor amb el timestamp.
+- `GET /api/config` publica `config.happyMeal` i el manifest
+  `items.happyMeal`; el fitxer `Assets/Sprites/Items/SPR_HappyMeal.png` es
+  serveix des de `/items/` i l'àudio exportat
+  `Assets/Audio/Items/SFX_HappyMeal.mp3` des de `/audio/items/`.
+- Navegador: el canvas dibuixa fins a dues caselles amb el sprite exportat i un
+  halo daurat, mostra un cercle daurat sobre el jugador accelerat i afegeix
+  `SPEED BOOST` al HUD. La recollida pròpia mostra un *toast* i reprodueix l'SFX.
+- Unity: `BoardRenderer` agrupa les caselles en `happyMealViews` i centra el
+  sub-sprite `happy-meal_0` malgrat el seu pivot (0,0); `PlayerView` afegeix un
+  marcador daurat; `CttSfx.PlayHappyMeal()` reprodueix l'únic MP3; `UIManager`
+  mostra el compte enrere en segons (`boostIn` és en mil·lisegons).
+- Els fitxers exactes són també còpies byte a byte a
+  `Resources/CTTHappyMeal/SPR_HappyMeal.png` i
+  `Resources/CTTHappyMeal/SFX_HappyMeal.mp3`, amb guies `.meta` separades per
+  no barrejar el clip amb els dos del Freeze Ray. *Setup Scene* crida
+  `CTTHappyMealCatalogBuilder.Rebuild()` i connecta els fitxers originals als
+  camps serialitzats; `Resources` continua sent el resguard per a *builds* on
+  l'editor no s'hagi executat.
+
+### Verificació
+
+- `npm test`: **34/34**. Noves proves: límit de dues caselles, recollida només
+  per troublemakers, `+1` vida i esdeveniment, multiplicador de velocitat i
+  caducitat als 5 s, reinici de 12–22 s després de la recollida, canvi de
+  casella, pèrdua de l'acceleració en ser agafat, manifest i rutes HTTP de
+  sprite/àudio, i camps nous del snapshot.
+- E2E d'assets: `/items/SPR_HappyMeal.png` i
+  `/audio/items/SFX_HappyMeal.mp3` responen HTTP 200 amb `image/png` i `audio/*`,
+  i `/api/config` publica ambdues rutes.
+- Roslyn d'Unity 6: **0 errors** (només avisos preexistents de `FindFirstObjectByType`).
+- `git diff --check`: sense problemes d'espaiat.

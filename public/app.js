@@ -14,7 +14,7 @@ const I18N = {
     catchTitle: 'Family only',
     catchBody: 'Dad A and Mum A can catch Troublemaker A only. Wrong-family tags do nothing. Each kid has three lives and drops every coin when caught.',
     balanceTitle: 'Keeping it fair',
-    balanceBody: 'Kids run faster; parents sprint harder and can confiscate coins. Empty seats become bots, and nobody starts next to their own parents.',
+    balanceBody: 'Kids run faster; parents sprint harder and can confiscate coins. Happy Meals give kids an extra life and a short speed boost; the Freeze Ray can stop either team. Empty seats become bots.',
     waitingRoom: 'Waiting room', lobbyTitle: 'Pick your seat at the table',
     roomCode: 'Room code', copy: 'Copy', copied: 'Copied!',
     lobbyHint: 'Share the code. Unclaimed roles are played by bots, so two people are enough to start.',
@@ -29,6 +29,7 @@ const I18N = {
     moveHint: 'move', sprintHint: 'sprint', touchHint: 'Touch controls below on mobile',
     freezeHint: 'freeze ray', freezeShort: 'FREEZE', freezeReady: 'FREEZE RAY READY',
     freezeHeld: 'FREEZE RAY · fire with F', freezeFrozen: 'FROZEN', freezePickup: 'Freeze Ray picked up',
+    mealPickup: 'Happy Meal! +1 life and a speed boost', mealBoost: 'SPEED BOOST',
     sprintShort: 'SPRINT', canvasAria: 'Game map showing both families, coins and obstacles',
     spectatorOut: "You're out — spectating",
     spectatorHint: 'Drag to pan · scroll or +/− to zoom · WASD/arrows pan too',
@@ -58,7 +59,7 @@ const I18N = {
     catchTitle: 'Només la família',
     catchBody: 'El Pare A i la Mare A només poden agafar l’Entremaliat A. Les etiquetes d’altra família no serveixen. Cada nen té tres vides i perd totes les monedes en ser atrapat.',
     balanceTitle: 'Equilibri',
-    balanceBody: 'Els nens corren més; els pares esprinten més i poden confiscar monedes. Els llocs buits els juguen bots i ningú comença al costat dels seus pares.',
+    balanceBody: 'Els nens corren més; els pares esprinten més i poden confiscar monedes. Els Menjars Feliços donen una vida i una acceleració als nens; el Raig Congelador pot aturar qualsevol equip. Els llocs buits els juguen bots.',
     waitingRoom: 'Sala d’espera', lobbyTitle: 'Tria el teu lloc a la taula',
     roomCode: 'Codi de sala', copy: 'Copiar', copied: 'Copiat!',
     lobbyHint: 'Comparteix el codi. Els rols lliures els juguen bots, així que dues persones són suficients per començar.',
@@ -73,6 +74,7 @@ const I18N = {
     moveHint: 'moure’s', sprintHint: 'esprintar', touchHint: 'Controls tàctils a sota al mòbil',
     freezeHint: 'raig congelador', freezeShort: 'CONGELA', freezeReady: 'RAIG CONGELADOR A PUNT',
     freezeHeld: 'RAIG CONGELADOR · prem F', freezeFrozen: 'CONGELAT', freezePickup: 'Has agafat el raig congelador',
+    mealPickup: 'Menjar feliç! +1 vida i acceleració', mealBoost: 'ACCELERACIÓ',
     sprintShort: 'ESPRINT', canvasAria: 'Mapa de la partida amb les dues famílies, monedes i obstacles',
     spectatorOut: 'Ets fora — espectador',
     spectatorHint: 'Arrossega per desplaçar · roda o +/− per ampliar · WASD/fletxes també',
@@ -123,6 +125,21 @@ const FALLBACK_FREEZE_ASSETS = {
   ],
 };
 const freezeAssets = () => state.items?.freezeRay || FALLBACK_FREEZE_ASSETS;
+const FALLBACK_HAPPY_ASSETS = {
+  sprite: '/items/SPR_HappyMeal.png',
+  sounds: ['/audio/items/SFX_HappyMeal.mp3'],
+};
+const happyAssets = () => state.items?.happyMeal || FALLBACK_HAPPY_ASSETS;
+
+function happyMealImage() {
+  const src = happyAssets().sprite;
+  if (!state.happyMealImage || state.happyMealImage.src !== new URL(src, location.href).href) {
+    const img = new Image();
+    img.src = src;
+    state.happyMealImage = img;
+  }
+  return state.happyMealImage;
+}
 
 function freezeRayImage() {
   const src = freezeAssets().sprite;
@@ -135,7 +152,9 @@ function freezeRayImage() {
 }
 
 function frozenImage() {
-  const src = state.items?.effects?.frozen || FALLBACK_FREEZE_ASSETS.frozen;
+  const src = state.effects?.frozen
+    || state.items?.effects?.frozen
+    || FALLBACK_FREEZE_ASSETS.frozen;
   if (!state.frozenImage || state.frozenImage.src !== new URL(src, location.href).href) {
     const img = new Image();
     img.src = src;
@@ -155,6 +174,18 @@ function playFreezeRaySound() {
   state.freezeSounds.push(audio);
   if (state.freezeSounds.length > 8) {
     const old = state.freezeSounds.shift();
+    old.pause();
+    old.currentTime = 0;
+  }
+  audio.play().catch(() => {});
+}
+
+function playHappyMealSound() {
+  const src = happyAssets().sounds?.[0] || FALLBACK_HAPPY_ASSETS.sounds[0];
+  const audio = new Audio(src);
+  state.happySounds.push(audio);
+  if (state.happySounds.length > 4) {
+    const old = state.happySounds.shift();
     old.pause();
     old.currentTime = 0;
   }
@@ -195,10 +226,13 @@ const state = {
   prevSnapshot: null,
   config: { sprint: { cooldownMs: 6500 } },
   items: null,
+  effects: null,
   freezeRayImage: null,
   frozenImage: null,
+  happyMealImage: null,
   freezeSounds: [],
   freezeSoundIndex: 0,
+  happySounds: [],
   roles: FALLBACK_ROLES,
   families: FALLBACK_FAMILIES,
   screen: 'home',
@@ -801,6 +835,10 @@ function processEvents(events) {
     } else if (ev.type === 'freezeRayPickup') {
       addParticles(ev.x, ev.y, '#a5f3fc', 10);
       if (ev.id === state.playerId) toast(t('freezePickup'), 'freeze');
+    } else if (ev.type === 'happyMealPickup') {
+      addParticles(ev.x, ev.y, '#ffd166', 14);
+      playHappyMealSound();
+      if (ev.id === state.playerId) toast(t('mealPickup'), 'meal');
     } else if (ev.type === 'freezeRay') {
       const length = state.config.freezeRay?.length || 7.5;
       state.rays.push({
@@ -988,6 +1026,31 @@ function draw(now) {
     }
   }
 
+  // Happy Meals: consumed on contact, so they only exist as floor pickups.
+  for (const meal of state.snapshot.happyMeals || []) {
+    const x = ox + meal.x * scale;
+    const y = oy + meal.y * scale;
+    const pulse = 1 + Math.sin(now / 310) * 0.07;
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, scale * 1.05);
+    glow.addColorStop(0, 'rgba(255,209,102,0.5)');
+    glow.addColorStop(1, 'rgba(255,209,102,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - scale * 1.05, y - scale * 1.05, scale * 2.1, scale * 2.1);
+    const img = happyMealImage();
+    if (img.complete && img.naturalWidth > 0) {
+      const w = scale * 0.95 * pulse;
+      const h = w * (img.naturalHeight / img.naturalWidth);
+      ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
+    } else {
+      ctx.fillStyle = '#ffd166';
+      roundRect(ctx, x - scale * 0.26, y - scale * 0.26, scale * 0.52, scale * 0.52, scale * 0.1);
+      ctx.fill();
+      ctx.strokeStyle = '#a86b00';
+      ctx.lineWidth = Math.max(1, scale * 0.025);
+      ctx.stroke();
+    }
+  }
+
   // Players.
   for (const p of state.snapshot.players) {
     if (p.eliminated) continue;
@@ -1026,6 +1089,18 @@ function draw(now) {
       drawShape(ctx, p.shape, x, y, size);
     }
     ctx.restore();
+
+    // The Happy Meal boost is visible without needing another held-item icon.
+    if (p.boosted) {
+      ctx.save();
+      ctx.globalAlpha = 0.8;
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = Math.max(1, scale * 0.05);
+      ctx.beginPath();
+      ctx.arc(x, y - scale * 0.45, scale * 0.65, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Frozen players are covered by the exported ice-cube sprite.
     if (p.frozen) {
@@ -1243,6 +1318,14 @@ function updateHUD(snap) {
   } else {
     freezeEl.hidden = true;
   }
+
+  const boostEl = $('hud-boost');
+  if (!canUse || !me.boosted) {
+    boostEl.hidden = true;
+  } else {
+    boostEl.hidden = false;
+    boostEl.textContent = `${t('mealBoost')} ${(me.boostIn / 1000).toFixed(1)}s`;
+  }
 }
 
 function showResult(result) {
@@ -1294,6 +1377,7 @@ async function bootstrap() {
     const cfg = await api('GET', '/config');
     state.config = cfg.config;
     state.items = cfg.items || null;
+    state.effects = cfg.effects || null;
     state.roles = cfg.roles;
     state.families = cfg.families || [];
   } catch { /* fall back to built-in values */ }

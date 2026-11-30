@@ -50,8 +50,13 @@ test('health and config endpoints describe the running game', async () => {
   assert.equal(config.status, 200);
   assert.equal(config.data.roleOrder.length, 6);
   assert.equal(config.data.config.freezeRay.freezeMs, 3000);
+  assert.equal(config.data.config.happyMeal.maxItems, 2);
+  assert.equal(config.data.config.happyMeal.boostMs, 5000);
+  assert.equal(config.data.config.happyMeal.speedMultiplier, 1.35);
   assert.match(config.data.items.freezeRay.sprite, /^\/items\//);
   assert.equal(config.data.items.freezeRay.sounds.length, 2);
+  assert.match(config.data.items.happyMeal.sprite, /^\/items\//);
+  assert.equal(config.data.items.happyMeal.sounds.length, 1);
   assert.match(config.data.effects.frozen, /^\/effects\//);
 
   const raySprite = await fetch(BASE + config.data.items.freezeRay.sprite);
@@ -61,6 +66,15 @@ test('health and config endpoints describe the running game', async () => {
   assert.equal(frozenSprite.status, 200);
   assert.match(frozenSprite.headers.get('content-type') || '', /image\/png/);
   for (const sound of config.data.items.freezeRay.sounds) {
+    const res = await fetch(BASE + sound);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type') || '', /audio\//);
+  }
+
+  const mealSprite = await fetch(BASE + config.data.items.happyMeal.sprite);
+  assert.equal(mealSprite.status, 200);
+  assert.match(mealSprite.headers.get('content-type') || '', /image\/png/);
+  for (const sound of config.data.items.happyMeal.sounds) {
     const res = await fetch(BASE + sound);
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type') || '', /audio\//);
@@ -178,8 +192,11 @@ test('state and result endpoints expose the authoritative match', async () => {
   assert.equal(typeof me.hasFreezeRay, 'boolean');
   assert.equal(typeof me.frozen, 'boolean');
   assert.equal(typeof me.frozenIn, 'number');
+  assert.equal(typeof me.boosted, 'boolean');
+  assert.equal(typeof me.boostIn, 'number');
   assert.equal(typeof me.facingX, 'number');
   assert.equal('freezeRay' in afterInput.data, true);
+  assert.ok(Array.isArray(afterInput.data.happyMeals));
 
   const result = await api('GET', `/api/rooms/${code}/result`);
   assert.equal(result.data.finished, false);

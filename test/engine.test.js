@@ -436,3 +436,161 @@ test('a caught Freeze Ray carrier loses it and restarts the respawn window', () 
   assert.ok(finalDelay >= CONFIG.freezeRay.respawnMinMs
     && finalDelay <= CONFIG.freezeRay.respawnMaxMs);
 });
+
+test('Happy Meals spawn on random tiles but never exceed two on the map', () => {
+  const match = allHumanMatch('THM1');
+  match.coins = [];
+  match.nextFreezeRayAt = NOW + 1_000_000;
+  match.nextHappyMealAt = [NOW, NOW];
+
+  match.tick(NOW, 0.05);
+  assert.equal(match.happyMeals.length, CONFIG.happyMeal.maxItems);
+  assert.deepEqual(match.happyMeals.map((m) => m.slot).sort(), [0, 1]);
+  const first = match.happyMeals.map((m) => `${m.x},${m.y}`).join('|');
+
+  // Keep both timers overdue: occupied slots must not spawn duplicates.
+  for (let i = 1; i <= 20; i++) {
+    match.nextHappyMealAt = [NOW + i, NOW + i];
+    match.tick(NOW + i, 0.05);
+  }
+  assert.equal(match.happyMeals.length, CONFIG.happyMeal.maxItems);
+  assert.equal(match.happyMeals.map((m) => `${m.x},${m.y}`).join('|'), first);
+
+  const snap = match.getSnapshot(NOW + 21, false);
+  assert.equal(snap.happyMeals.length, CONFIG.happyMeal.maxItems);
+  assert.ok(snap.happyMeals.every((m) => typeof m.x === 'number' && typeof m.y === 'number'));
+});
+
+test('only troublemakers collect a Happy Meal, gaining a life and a speed boost', () => {
+  const meal = { slot: 0, x: 8.5, y: 8.5 };
+  const match = allHumanMatch('THM2');
+  match.coins = [];
+  match.nextFreezeRayAt = NOW + 1_000_000;
+  match.nextHappyMealAt = [NOW + 1_000_000, NOW + 1_000_000];
+  match.happyMeals = [{ ...meal }];
+
+  const dad = match.getPlayer('p-fatherA');
+  dad.x = meal.x; dad.y = meal.y;
+  match.tick(NOW, 0.05);
+  assert.equal(match.happyMeals.length, 1, 'parents cannot consume it');
+  assert.equal(dad.boostUntil, 0);
+  assert.equal(match.drainEvents().some((e) => e.type === 'happyMealPickup'), false);
+
+  dad.x = 2.5; dad.y = 2.5;
+  const kid = match.getPlayer('p-troublemakerA');
+  kid.x = meal.x; kid.y = meal.y;
+  const livesBefore = kid.lives;
+  match.drainEvents();
+  match.tick(NOW + 50, 0.05);
+
+  assert.equal(match.happyMeals.length, 0, 'the meal is consumed on contact');
+  assert.equal(kid.lives, livesBefore + CONFIG.happyMeal.livesGain);
+  assert.equal(kid.boostUntil, NOW + 50 + CONFIG.happyMeal.boostMs);
+
+  const events = match.drainEvents();
+  const pickup = events.find((e) => e.type === 'happyMealPickup');
+  assert.ok(pickup, 'a pickup event is emitted');
+  assert.equal(pickup.id, kid.id);
+  assert.equal(pickup.value, CONFIG.happyMeal.livesGain);
+
+  const shown = match.getSnapshot(NOW + 50, false).players.find((p) => p.id === kid.id);
+  assert.equal(shown.boosted, true);
+  assert.equal(shown.boostIn, CONFIG.happyMeal.boostMs);
+});
+
+test('the Happy Meal speed boost lasts five seconds and then expires', () => {
+  function moved(withMeal) {
+    const match = allHumanMatch(withMeal ? 'THM3a' : 'THM3b');
+    match.coins = [];
+    match.nextFreezeRayAt = NOW + 1_000_000;
+    match.nextHappyMealAt = [NOW + 1_000_000, NOW + 1_000_000];
+    for (const p of match.players) {
+      if (p.id !== 'p-troublemakerA') p.eliminated = true;
+    }
+    const kid = match.getPlayer('p-troublemakerA');
+    kid.eliminated = false;
+    kid.graceUntil = 0;
+    kid.x = 3.5; kid.y = 3.5;
+    for (let c = 3; c <= 12; c++) match.map.tiles[3 * match.map.cols + c] = 0;
+    if (withMeal) kid.boostUntil = NOW + CONFIG.happyMeal.boostMs;
+    match.setInput(kid.id, { dx: 1, dy: 0 }, NOW);
+    match.tick(NOW, 1);
+    return kid.x - 3.5;
+  }
+  const normal = moved(false);
+  const boosted = moved(true);
+  assert.ok(boosted > normal, `boosted movement ${boosted} should exceed ${normal}`);
+  assert.ok(Math.abs(boosted / normal - CONFIG.happyMeal.speedMultiplier) < 0.001);
+
+  const match = allHumanMatch('THM3c');
+  const kid = match.getPlayer('p-troublemakerA');
+  kid.boostUntil = NOW + CONFIG.happyMeal.boostMs;
+  assert.equal(match.getSnapshot(NOW + 1000, false).players.find((p) => p.id === kid.id).boosted, true);
+  assert.equal(match.getSnapshot(NOW + CONFIG.happyMeal.boostMs, false)
+    .players.find((p) => p.id === kid.id).boosted, false);
+});
+
+test('a grabbed Happy Meal restarts the timer and respawns at a different tile', () => {
+  const match = allHumanMatch('THM4');
+  match.coins = [];
+  match.nextFreezeRayAt = NOW + 1_000_000;
+  match.nextHappyMealAt = [NOW + 1_000_000, NOW + 1_000_000];
+
+  const idxA = match.spawnable[0];
+  const idxB = match.spawnable[match.spawnable.length - 1];
+  const point = (idx) => ({
+    x: (idx % match.map.cols) + 0.5,
+    y: ((idx / match.map.cols) | 0) + 0.5,
+  });
+  const firstPoint = point(idxA);
+  match.spawnable = [idxA, idxB];
+  match.happyMeals = [{ slot: 0, ...firstPoint }];
+  match.lastHappyMealAt[0] = { ...firstPoint };
+
+  const kid = match.getPlayer('p-troublemakerB');
+  kid.x = firstPoint.x; kid.y = firstPoint.y;
+  match.tick(NOW, 0.05);
+  assert.equal(match.happyMeals.length, 0);
+
+  const delay = match.nextHappyMealAt[0] - NOW;
+  assert.ok(delay >= CONFIG.happyMeal.respawnMinMs
+    && delay <= CONFIG.happyMeal.respawnMaxMs,
+  `respawn delay ${delay}ms must be a fresh 12-22s window after the grab`);
+
+  // Offer only the consumed tile first, then a different tile. Keep every
+  // actor out of the placement check so the only rejection is the tile just
+  // consumed; the spawner must skip it instead of falling back to it.
+  for (const p of match.players) p.eliminated = true;
+  let roll = 0;
+  match.itemRand = () => (roll++ % 2 === 0 ? 0 : 0.5);
+  match.spawnHappyMeal(NOW + delay, 0);
+  assert.equal(match.happyMeals.length, 1);
+  assert.notDeepEqual(
+    { x: match.happyMeals[0].x, y: match.happyMeals[0].y },
+    firstPoint,
+  );
+  assert.deepEqual(
+    { x: match.happyMeals[0].x, y: match.happyMeals[0].y },
+    point(idxB),
+  );
+});
+
+test('a caught troublemaker loses the Happy Meal speed boost', () => {
+  const match = new Match({ id: 'THM5', seed: 3, humans: [], now: NOW });
+  match.coins = [];
+  match.nextFreezeRayAt = NOW + 1_000_000;
+  match.nextHappyMealAt = [NOW + 1_000_000, NOW + 1_000_000];
+  const dad = match.getPlayer('bot-fatherA-THM5');
+  const child = match.getPlayer('bot-troublemakerA-THM5');
+  child.lives = 2;
+  child.graceUntil = 0;
+  child.boostUntil = NOW + CONFIG.happyMeal.boostMs;
+  child.isBot = false;
+  dad.x = child.x; dad.y = child.y;
+
+  match.tick(NOW, 0.05);
+  assert.equal(child.lives, 1);
+  assert.equal(child.boostUntil, 0, 'the boost ends when the kid is grounded');
+  const shown = match.getSnapshot(NOW, false).players.find((p) => p.id === child.id);
+  assert.equal(shown.boosted, false);
+});

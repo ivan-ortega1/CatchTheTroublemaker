@@ -38,6 +38,7 @@ namespace CatchTheTroublemaker
         public AudioClip pressClip;
         public AudioClip coinClip;
         public AudioClip[] freezeClips;
+        public AudioClip[] happyMealClips;
 
         public GamePhase Phase { get; private set; }
         public string RoomCode { get; private set; }
@@ -95,9 +96,18 @@ namespace CatchTheTroublemaker
                 foreach (AudioClip clip in freezeClips)
                     if (clip == null) { clipsReady = false; break; }
             if (!clipsReady) freezeClips = Resources.LoadAll<AudioClip>("CTTFreezeRay");
+
+            bool mealReady = happyMealClips != null && happyMealClips.Length > 0;
+            if (mealReady)
+                mealReady = happyMealClips[0] != null;
+            if (!mealReady) happyMealClips = Resources.LoadAll<AudioClip>("CTTHappyMeal");
+            AudioClip mealClip = happyMealClips != null && happyMealClips.Length > 0
+                ? happyMealClips[0]
+                : null;
+
             CttSfx sfx = GetComponent<CttSfx>();
             if (sfx == null) sfx = gameObject.AddComponent<CttSfx>();
-            sfx.Configure(hoverClip, pressClip, coinClip, freezeClips);
+            sfx.Configure(hoverClip, pressClip, coinClip, freezeClips, mealClip);
 
             if (network == null || ui == null || board == null || playerInput == null)
             {
@@ -608,6 +618,13 @@ namespace CatchTheTroublemaker
                     fresh.Add(evt);
                     if (IsMyCoinEvent(evt)) CttSfx.Instance?.PlayCoin();
                     if (evt.type == "freezeRay") CttSfx.Instance?.PlayFreezeRay();
+                    if (evt.type == "happyMealPickup")
+                    {
+                        CttSfx.Instance?.PlayHappyMeal();
+                        if (!string.IsNullOrEmpty(PlayerId)
+                            && string.Equals(evt.id, PlayerId, StringComparison.Ordinal))
+                            ui.Toast(CTTConfig.Tr("mealPickup", Catalan));
+                    }
                 }
                 if (fresh.Count > 0) board.PlayRayEffects(fresh.ToArray());
             }
