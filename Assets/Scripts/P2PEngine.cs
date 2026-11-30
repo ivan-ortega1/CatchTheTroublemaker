@@ -62,6 +62,9 @@ namespace CatchTheTroublemaker
         public const int HappyMealLivesGain = 1;
         public const float HappyMealSpeedMultiplier = 1.35f;
         public const int HappyMealBoostMs = 5000;
+        public const float HappyMealVenenousChance = 0.15f;
+        public const int HappyMealVenenousLivesLoss = 1;
+        public const float HappyMealVenenousSpeedMultiplier = 0.8f;
         public const float HappyMealBotSeekRadius = 6f;
         public const int MaxEvents = 24;
 
@@ -127,6 +130,7 @@ namespace CatchTheTroublemaker
             public long respawnAt, graceUntil, nextConfiscateAt, nextThink;
             public long frozenUntil;
             public long boostUntil;
+            public long slowUntil;
             public float facingX, facingY;
             public bool hasFreezeRay, useHeld;
             public bool connected = true;
@@ -143,6 +147,7 @@ namespace CatchTheTroublemaker
         {
             public int slot;
             public float x, y;
+            public bool venenous;
         }
 
         private sealed class MatchResult
@@ -167,6 +172,7 @@ namespace CatchTheTroublemaker
         private readonly List<string> events = new List<string>();
         private uint rng;
         private uint itemRng;
+        private uint venomRng;
         private CTTFreezeRay freezeRay;
         private long nextFreezeRayAt;
         private int nextCoinId = 1;
@@ -201,6 +207,7 @@ namespace CatchTheTroublemaker
             map = GenerateMap(seed);
             rng = seed ^ 0x9e3779b9u;
             itemRng = seed ^ 0x51f0e7a3u;
+            venomRng = seed ^ 0x2f4d7b19u;
             ScheduleFreezeRay(now, true);
             for (int slot = 0; slot < P2PConfig.HappyMealMaxItems; slot++)
                 ScheduleHappyMeal(now, true, slot);
@@ -592,6 +599,8 @@ namespace CatchTheTroublemaker
                 slot = slot,
                 x = (chosen % map.cols) + 0.5f,
                 y = (chosen / map.cols) + 0.5f,
+                // Separate RNG stream: the meal placement sequence must not change.
+                venenous = RandStatic(ref venomRng) < P2PConfig.HappyMealVenenousChance,
             };
             happyMeals.Add(meal);
             events.Add("happyMealSpawn||" + meal.x + "|" + meal.y + "|" + now);

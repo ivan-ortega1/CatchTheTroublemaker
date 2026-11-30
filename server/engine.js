@@ -196,8 +196,10 @@ export class Match {
     this.seed = seed;
     this.map = generateMap(seed);
     this.rand = mulberry32(seed ^ 0x9e3779b9);
-    // A separate stream keeps Freeze Ray timing from shifting coin spawns.
+    // A separate stream keeps item timing from shifting coin spawns. The
+    // venenous roll has its own stream so meal placement stays unchanged.
     this.itemRand = mulberry32(seed ^ 0x51f0e7a3);
+    this.venomRand = mulberry32(seed ^ 0x2f4d7b19);
 
     this.players = humans.map((h) => this.makePlayer(h));
     for (const role of ROLE_ORDER) {
@@ -285,6 +287,7 @@ export class Match {
       useHeld: false,
       frozenUntil: 0,
       boostUntil: 0,
+      slowUntil: 0,
       connected: !human.isBot,
       nextThink: 0,
     };
@@ -348,6 +351,7 @@ export class Match {
   }
 
   spawnHappyMeal(now, slot) {
+    const cfg = CONFIG.happyMeal;
     if (this.happyMeals.some((m) => m.slot === slot) || this.spawnable.length === 0) return;
     let chosen = null;
     for (let attempt = 0; attempt < 16; attempt++) {
@@ -378,6 +382,7 @@ export class Match {
       slot,
       x: (chosen % this.map.cols) + 0.5,
       y: ((chosen / this.map.cols) | 0) + 0.5,
+      venenous: this.venomRand() < cfg.venenousChance,
     };
     this.happyMeals.push(meal);
     this.events.push({
@@ -396,11 +401,41 @@ export class Match {
         || now < player.respawnAt || now < player.frozenUntil) return;
     this.happyMeals.splice(index, 1);
     this.lastHappyMealAt[meal.slot] = { x: meal.x, y: meal.y };
-    player.lives += cfg.livesGain;
-    player.boostUntil = now + cfg.boostMs;
+
+    const venenous = !!meal.venenous;
+    let killed = false;
+    if (venenous) {
+      player.lives -= cfg.venenousLivesLoss;
+      player.boostUntil = 0;
+      player.slowUntil = now + cfg.boostMs;
+      if (player.lives <= 0) {
+        // The last life behaves like a grounding: coins and a carried ray are
+        // lost, but no parent gets a catch credit or a catch event.
+        player.lives = 0;
+        killed = true;
+        const dropped = player.coins;
+        player.coins = 0;
+        for (let i = 0; i < dropped; i++) this.respawns.push(now + 200 + i * 45);
+        if (player.hasFreezeRay) {
+          player.hasFreezeRay = false;
+          player.useHeld = false;
+          this.scheduleFreezeRay(now);
+        }
+        player.eliminated = true;
+        player.intent = { dx: 0, dy: 0 };
+        player.frozenUntil = 0;
+        player.slowUntil = 0;
+      }
+    } else {
+      player.lives += cfg.livesGain;
+      player.boostUntil = now + cfg.boostMs;
+      player.slowUntil = 0;
+    }
+
     this.events.push({
       type: 'happyMealPickup', id: player.id, x: meal.x, y: meal.y,
-      value: cfg.livesGain, now,
+      value: venenous ? -cfg.venenousLivesLoss : cfg.livesGain,
+      venenous, livesLeft: player.lives, killed, now,
     });
     // A fresh full window starts from the grab; the next meal is placed on a
     // different tile, so the same square is never farmed twice in a row.

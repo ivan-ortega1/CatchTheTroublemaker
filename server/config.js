@@ -64,8 +64,9 @@ export const CONFIG = {
     botUseRange: 4.5,
   },
 
-  // Happy Meal: troublemakers only. Picking one up consumes it immediately,
-  // grants one extra life and a short speed boost. Two can exist on the floor;
+  // Happy Meal: troublemakers only. Picking one up consumes it immediately.
+  // Most grant one life and a short speed boost; 15% are venenous and instead
+  // remove a life and slow the kid for the same 5s. Two can exist on the floor;
   // a grabbed meal restarts a fresh 12–22s window from a different tile.
   happyMeal: {
     maxItems: 2,
@@ -78,6 +79,9 @@ export const CONFIG = {
     speedMultiplier: 1.35,
     boostMs: 5000,
     botSeekRadius: 6,
+    venenousChance: 0.15,
+    venenousLivesLoss: 1,
+    venenousSpeedMultiplier: 0.8,
   },
 
   maxEvents: 24,
