@@ -402,3 +402,37 @@ test('bots fire the Freeze Ray at their own family target when it is close', () 
   const events = childShot.match.drainEvents();
   assert.ok(events.some((e) => e.type === 'freezeRay' && e.id === childShot.shooter.id));
 });
+
+test('a caught Freeze Ray carrier loses it and restarts the respawn window', () => {
+  function stageCatch(id, lives) {
+    const match = new Match({ id, seed: 3, humans: [], now: NOW });
+    match.coins = [];
+    match.nextFreezeRayAt = NOW - 1; // overdue when the carrier is caught
+    const dad = match.getPlayer(`bot-fatherA-${id}`);
+    const child = match.getPlayer(`bot-troublemakerA-${id}`);
+    child.lives = lives;
+    child.graceUntil = 0;
+    child.hasFreezeRay = true;
+    child.useHeld = true;
+    child.isBot = false; // keep the carrier from firing at the parent before the catch
+    dad.x = child.x; dad.y = child.y;
+    match.tick(NOW, 0.05);
+    return { match, child };
+  }
+
+  const grounded = stageCatch('TFR9', 2);
+  assert.equal(grounded.child.lives, 1, 'a normal catch costs a life');
+  assert.equal(grounded.child.hasFreezeRay, false, 'the item is lost on the spot');
+  assert.equal(grounded.child.useHeld, false, 'stale use input cannot fire after respawn');
+  assert.equal(grounded.match.freezeRay, null, 'the item is not dropped on the floor');
+  const delay = grounded.match.nextFreezeRayAt - NOW;
+  assert.ok(delay >= CONFIG.freezeRay.respawnMinMs && delay <= CONFIG.freezeRay.respawnMaxMs,
+    `respawn delay ${delay}ms must restart from the catch`);
+
+  const eliminated = stageCatch('TFR10', 1);
+  assert.equal(eliminated.child.eliminated, true, 'the final catch eliminates the carrier');
+  assert.equal(eliminated.child.hasFreezeRay, false);
+  const finalDelay = eliminated.match.nextFreezeRayAt - NOW;
+  assert.ok(finalDelay >= CONFIG.freezeRay.respawnMinMs
+    && finalDelay <= CONFIG.freezeRay.respawnMaxMs);
+});

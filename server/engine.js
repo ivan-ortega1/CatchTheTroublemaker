@@ -617,6 +617,14 @@ export class Match {
     child.coins = 0;
     for (let i = 0; i < dropped; i++) this.respawns.push(now + 200 + i * 45);
 
+    // A grounded carrier loses the item immediately; it is not dropped where
+    // they fell. The full respawn window starts again from the catch.
+    if (child.hasFreezeRay) {
+      child.hasFreezeRay = false;
+      child.useHeld = false;
+      this.scheduleFreezeRay(now);
+    }
+
     this.events.push({
       type: 'catch', by: parent.id, id: child.id, family: child.family,
       dropped, livesLeft: child.lives, x: child.x, y: child.y, now,

@@ -691,9 +691,10 @@ la pausa existent continua congelant temporitzadors i desbloquejos.
   0,12 i bloqueig 3 s). `Match` utilitza un RNG determinista separat per a l'objecte
   i emet `freezeRaySpawn`, `freezeRayPickup`, `freezeRay` i `freeze`.
 - El raig es calcula amb la direcció desada del jugador, comprova la línia lliure
-  amb `rayClear()` i només congela equips contraris. En disparar es reinicia la
-  finestra completa de reaparició (12–22 s) des del tret, així l'objecte torna a
-  una casella aleatòria del mapa. Els bots s'acosten a l'objecte si el tenen a 6
+  amb `rayClear()` i només congela equips contraris. La finestra completa de
+  reaparició (12–22 s) es reinicia tant en disparar com quan el portador és
+  capturat: l'objecte no cau a terra, desapareix de l'inventari i torna a una
+  casella aleatòria del mapa. Els bots s'acosten a l'objecte si el tenen a 6
   caselles i només gasten el raig contra el seu pare/fill de la mateixa família
   quan el tenen a 4,5 caselles i amb línia directa. Un jugador congelat no es pot
   moure ni disparar, i es descongela sol amb el rellotge de partida (congelat
@@ -722,11 +723,12 @@ la pausa existent continua congelant temporitzadors i desbloquejos.
 
 ### Verificació
 
-- `npm test`: **28/28**. Noves proves: aparició i recollida per qualsevol equip,
+- `npm test`: **29/29**. Noves proves: aparició i recollida per qualsevol equip,
   raig que no travessa parets ni colpeja aliats, bloqueig de moviment i
   descongelació automàtica, congelació dels temporitzadors en pausa, reinici de
   la reaparició després del tret, bots que recullen l'objecte i bots que
-  disparen contra el seu pare/fill, i rutes d'assets/config a l'API.
+  disparen contra el seu pare/fill, portador capturat que perd l'objecte, i
+  rutes d'assets/config a l'API.
 - Roslyn d'Unity 6: **0 errors**.
 - E2E de navegador: sprite, cub de gel i `FreezeRay_SFX_01.mp3` carregats amb
   HTTP 200, recollida i tret amb `F` sense errors de consola.

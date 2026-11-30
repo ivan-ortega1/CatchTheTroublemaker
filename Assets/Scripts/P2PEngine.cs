@@ -803,6 +803,14 @@ namespace CatchTheTroublemaker
             int dropped = child.coins;
             child.coins = 0;
             for (int i = 0; i < dropped; i++) respawns.Add(now + 200 + i * 45);
+            // A grounded carrier loses the item immediately; it is not dropped
+            // where they fell. The full respawn window starts from the catch.
+            if (child.hasFreezeRay)
+            {
+                child.hasFreezeRay = false;
+                child.useHeld = false;
+                ScheduleFreezeRay(now);
+            }
             events.Add("catch|" + parent.id + "|" + child.id + "|" + child.family + "|" + dropped + "|"
                        + child.lives + "|" + child.x + "|" + child.y + "|" + now);
 
