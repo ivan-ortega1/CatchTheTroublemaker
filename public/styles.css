@@ -284,6 +284,8 @@ kbd { background: rgba(255,255,255,0.12); border: 1px solid var(--line); border-
 .freeze-status[hidden] { display: none; }
 .boost-status { color: #ffd166; font-weight: 800; letter-spacing: .06em; }
 .boost-status[hidden] { display: none; }
+.slow-status { color: #b9a0ff; font-weight: 800; letter-spacing: .06em; }
+.slow-status[hidden] { display: none; }
 .toast.freeze { border-left-color: var(--accent-2); }
 
 /* ---------- Result ---------- */

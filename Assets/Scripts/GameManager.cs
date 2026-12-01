@@ -623,7 +623,11 @@ namespace CatchTheTroublemaker
                         CttSfx.Instance?.PlayHappyMeal();
                         if (!string.IsNullOrEmpty(PlayerId)
                             && string.Equals(evt.id, PlayerId, StringComparison.Ordinal))
-                            ui.Toast(CTTConfig.Tr("mealPickup", Catalan));
+                        {
+                            string mealKey = evt.killed ? "mealVenenousOut"
+                                : evt.venenous ? "mealVenenousPickup" : "mealPickup";
+                            ui.Toast(CTTConfig.Tr(mealKey, Catalan));
+                        }
                     }
                 }
                 if (fresh.Count > 0) board.PlayRayEffects(fresh.ToArray());

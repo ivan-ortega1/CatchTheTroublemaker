@@ -53,6 +53,9 @@ test('health and config endpoints describe the running game', async () => {
   assert.equal(config.data.config.happyMeal.maxItems, 2);
   assert.equal(config.data.config.happyMeal.boostMs, 5000);
   assert.equal(config.data.config.happyMeal.speedMultiplier, 1.35);
+  assert.equal(config.data.config.happyMeal.venenousChance, 0.15);
+  assert.equal(config.data.config.happyMeal.venenousLivesLoss, 1);
+  assert.equal(config.data.config.happyMeal.venenousSpeedMultiplier, 0.8);
   assert.match(config.data.items.freezeRay.sprite, /^\/items\//);
   assert.equal(config.data.items.freezeRay.sounds.length, 2);
   assert.match(config.data.items.happyMeal.sprite, /^\/items\//);
@@ -194,9 +197,12 @@ test('state and result endpoints expose the authoritative match', async () => {
   assert.equal(typeof me.frozenIn, 'number');
   assert.equal(typeof me.boosted, 'boolean');
   assert.equal(typeof me.boostIn, 'number');
+  assert.equal(typeof me.slowed, 'boolean');
+  assert.equal(typeof me.slowIn, 'number');
   assert.equal(typeof me.facingX, 'number');
   assert.equal('freezeRay' in afterInput.data, true);
   assert.ok(Array.isArray(afterInput.data.happyMeals));
+  assert.ok(afterInput.data.happyMeals.every((m) => typeof m.venenous === 'boolean'));
 
   const result = await api('GET', `/api/rooms/${code}/result`);
   assert.equal(result.data.finished, false);

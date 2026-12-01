@@ -685,6 +685,7 @@ export class Match {
         ? (p.team === 'parents' ? CONFIG.sprint.multiplierParents : CONFIG.sprint.multiplierTroublemakers)
         : 1;
       if (now < p.boostUntil) mult *= CONFIG.happyMeal.speedMultiplier;
+      if (now < p.slowUntil) mult *= CONFIG.happyMeal.venenousSpeedMultiplier;
       moveWithCollision(p, p.intent, CONFIG.speed[p.team] * mult, dt, this.map);
     }
 
@@ -784,6 +785,7 @@ export class Match {
     }
     child.frozenUntil = 0;
     child.boostUntil = 0; // a grounded kid starts the next life at normal speed
+    child.slowUntil = 0;
   }
 
   checkWin(now) {
@@ -853,7 +855,9 @@ export class Match {
       freezeRay: this.freezeRay
         ? { x: round2(this.freezeRay.x), y: round2(this.freezeRay.y) }
         : null,
-      happyMeals: this.happyMeals.map((m) => ({ x: round2(m.x), y: round2(m.y) })),
+      happyMeals: this.happyMeals.map((m) => ({
+        x: round2(m.x), y: round2(m.y), venenous: !!m.venenous,
+      })),
       players: this.players.map((p) => ({
         id: p.id,
         name: p.name,
@@ -876,6 +880,8 @@ export class Match {
         frozenIn: Math.max(0, p.frozenUntil - now),
         boosted: now < p.boostUntil,
         boostIn: Math.max(0, p.boostUntil - now),
+        slowed: now < p.slowUntil,
+        slowIn: Math.max(0, p.slowUntil - now),
         facingX: round2(p.facingX),
         facingY: round2(p.facingY),
         isBot: p.isBot,

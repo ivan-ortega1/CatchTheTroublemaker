@@ -613,10 +613,47 @@ namespace CatchTheTroublemaker
                 || now < player.respawnAt || now < player.frozenUntil) return;
             happyMeals.RemoveAt(index);
             lastHappyMealAt[meal.slot] = new Vector2(meal.x, meal.y);
-            player.lives += P2PConfig.HappyMealLivesGain;
-            player.boostUntil = now + P2PConfig.HappyMealBoostMs;
+
+            bool venenous = meal.venenous;
+            bool killed = false;
+            int livesDelta;
+            if (venenous)
+            {
+                livesDelta = -P2PConfig.HappyMealVenenousLivesLoss;
+                player.lives += livesDelta;
+                player.boostUntil = 0L;
+                player.slowUntil = now + P2PConfig.HappyMealBoostMs;
+                if (player.lives <= 0)
+                {
+                    // The last life behaves like a grounding: coins and a carried
+                    // ray are lost, but no parent gets a catch credit or event.
+                    player.lives = 0;
+                    killed = true;
+                    int dropped = player.coins;
+                    player.coins = 0;
+                    for (int i = 0; i < dropped; i++) respawns.Add(now + 200 + i * 45);
+                    if (player.hasFreezeRay)
+                    {
+                        player.hasFreezeRay = false;
+                        player.useHeld = false;
+                        ScheduleFreezeRay(now);
+                    }
+                    player.eliminated = true;
+                    player.intentX = player.intentY = 0f;
+                    player.frozenUntil = 0L;
+                    player.slowUntil = 0L;
+                }
+            }
+            else
+            {
+                livesDelta = P2PConfig.HappyMealLivesGain;
+                player.lives += livesDelta;
+                player.boostUntil = now + P2PConfig.HappyMealBoostMs;
+                player.slowUntil = 0L;
+            }
+
             events.Add("happyMealPickup|" + player.id + "|" + meal.x + "|" + meal.y + "|"
-                       + P2PConfig.HappyMealLivesGain + "|" + now);
+                       + livesDelta + "|" + now + "|" + venenous + "|" + player.lives + "|" + killed);
             ScheduleHappyMeal(now, false, meal.slot);
         }
 
@@ -885,6 +922,7 @@ namespace CatchTheTroublemaker
                     ? (p.team == "parents" ? P2PConfig.SprintMultiplierParents : P2PConfig.SprintMultiplierTroublemakers)
                     : 1f;
                 if (now < p.boostUntil) mult *= P2PConfig.HappyMealSpeedMultiplier;
+                if (now < p.slowUntil) mult *= P2PConfig.HappyMealVenenousSpeedMultiplier;
                 float speed = (p.team == "parents" ? P2PConfig.SpeedParents : P2PConfig.SpeedTroublemakers) * mult;
                 Move(p, p.intentX, p.intentY, speed, dt);
             }
@@ -990,6 +1028,7 @@ namespace CatchTheTroublemaker
             }
             child.frozenUntil = 0L;
             child.boostUntil = 0L;
+            child.slowUntil = 0L;
         }
 
         private void CheckWin(long now)
@@ -1062,7 +1101,10 @@ namespace CatchTheTroublemaker
 
             var mealList = new List<CTTHappyMeal>();
             foreach (HappyMeal m in happyMeals)
-                mealList.Add(new CTTHappyMeal { x = Round2(m.x), y = Round2(m.y) });
+                mealList.Add(new CTTHappyMeal
+                {
+                    x = Round2(m.x), y = Round2(m.y), venenous = m.venenous,
+                });
 
             var playerList = new List<CTTPlayer>();
             foreach (Player p in players)
@@ -1089,6 +1131,8 @@ namespace CatchTheTroublemaker
                     frozenIn = Math.Max(0L, p.frozenUntil - now),
                     boosted = now < p.boostUntil,
                     boostIn = Math.Max(0L, p.boostUntil - now),
+                    slowed = now < p.slowUntil,
+                    slowIn = Math.Max(0L, p.slowUntil - now),
                     facingX = Round2(p.facingX),
                     facingY = Round2(p.facingY),
                     isBot = p.isBot,

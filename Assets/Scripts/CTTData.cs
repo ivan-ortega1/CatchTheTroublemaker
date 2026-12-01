@@ -40,6 +40,7 @@ namespace CatchTheTroublemaker
     {
         public float x;
         public float y;
+        public bool venenous;
     }
 
     [Serializable]
@@ -66,6 +67,8 @@ namespace CatchTheTroublemaker
         public float frozenIn;
         public bool boosted;
         public float boostIn;
+        public bool slowed;
+        public float slowIn;
         public float facingX;
         public float facingY;
         public bool isBot;
@@ -155,6 +158,9 @@ namespace CatchTheTroublemaker
         public float facingX;
         public float facingY;
         public int value;
+        public bool venenous;
+        public int livesLeft;
+        public bool killed;
         public long now;
     }
 

@@ -928,7 +928,7 @@ namespace CatchTheTroublemaker
                 }
                 if (evt.type == "happyMealPickup")
                 {
-                    // happyMealPickup|id|x|y|livesGain|now
+                    // happyMealPickup|id|x|y|livesDelta|now|venenous|livesLeft|killed
                     if (p.Length > 3)
                     {
                         float.TryParse(p[2], out evt.x);
@@ -936,6 +936,9 @@ namespace CatchTheTroublemaker
                     }
                     if (p.Length > 4) int.TryParse(p[4], out evt.value);
                     if (p.Length > 5) long.TryParse(p[5], out evt.now);
+                    if (p.Length > 6) bool.TryParse(p[6], out evt.venenous);
+                    if (p.Length > 7) int.TryParse(p[7], out evt.livesLeft);
+                    if (p.Length > 8) bool.TryParse(p[8], out evt.killed);
                     result.Add(evt);
                     continue;
                 }

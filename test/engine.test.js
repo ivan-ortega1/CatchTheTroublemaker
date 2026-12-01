@@ -594,3 +594,149 @@ test('a caught troublemaker loses the Happy Meal speed boost', () => {
   const shown = match.getSnapshot(NOW, false).players.find((p) => p.id === child.id);
   assert.equal(shown.boosted, false);
 });
+
+test('the venenous roll has its own RNG stream and does not move meal placement', () => {
+  function spawned(id, venomRoll) {
+    const match = allHumanMatch(id, 17);
+    match.coins = [];
+    match.nextFreezeRayAt = NOW + 1_000_000;
+    match.nextHappyMealAt = [NOW, NOW];
+    match.venomRand = () => venomRoll;
+    match.tick(NOW, 0.05);
+    return match;
+  }
+  const venomousMatch = spawned('THV1a', 0);
+  const healthyMatch = spawned('THV1b', 0.99);
+  const venomous = venomousMatch.happyMeals;
+  const healthy = healthyMatch.happyMeals;
+  assert.equal(venomous.length, CONFIG.happyMeal.maxItems);
+  assert.ok(venomous.every((m) => m.venenous));
+  assert.ok(healthy.every((m) => !m.venenous));
+  assert.deepEqual(
+    venomous.map((m) => [m.x, m.y]),
+    healthy.map((m) => [m.x, m.y]),
+    'venenous rolls must not change which tiles are chosen',
+  );
+  const snap = venomousMatch.getSnapshot(NOW, false);
+  assert.ok(snap.happyMeals.every((m) => m.venenous === true));
+});
+
+test('a venenous Happy Meal costs a life, slows the kid and clears any boost', () => {
+  const match = allHumanMatch('THV2');
+  match.coins = [];
+  match.nextFreezeRayAt = NOW + 1_000_000;
+  match.nextHappyMealAt = [NOW + 1_000_000, NOW + 1_000_000];
+  const kid = match.getPlayer('p-troublemakerA');
+  kid.lives = 3;
+  kid.boostUntil = NOW + CONFIG.happyMeal.boostMs;
+  match.drainEvents();
+
+  const badMeal = { slot: 0, x: 8.5, y: 8.5, venenous: true };
+  match.happyMeals = [badMeal];
+  match.pickupHappyMeal(kid, badMeal, NOW);
+
+  assert.equal(kid.lives, 2, 'a venenous meal removes one life without killing a 3-life kid');
+  assert.equal(kid.eliminated, false);
+  assert.equal(kid.boostUntil, 0, 'the opposing speed boost is cleared');
+  assert.equal(kid.slowUntil, NOW + CONFIG.happyMeal.boostMs);
+  const pickup = match.drainEvents().find((e) => e.type === 'happyMealPickup');
+  assert.equal(pickup.value, -CONFIG.happyMeal.venenousLivesLoss);
+  assert.equal(pickup.venenous, true);
+  assert.equal(pickup.livesLeft, 2);
+  assert.equal(pickup.killed, false);
+
+  const shown = match.getSnapshot(NOW, false).players.find((p) => p.id === kid.id);
+  assert.equal(shown.boosted, false);
+  assert.equal(shown.slowed, true);
+  assert.equal(shown.slowIn, CONFIG.happyMeal.boostMs);
+  assert.equal(match.getSnapshot(NOW + CONFIG.happyMeal.boostMs, false)
+    .players.find((p) => p.id === kid.id).slowed, false);
+
+  // Picking a good meal afterwards clears the slowdown.
+  const goodMeal = { slot: 1, x: 4.5, y: 4.5, venenous: false };
+  match.happyMeals = [goodMeal];
+  match.pickupHappyMeal(kid, goodMeal, NOW + 100);
+  assert.equal(kid.lives, 3);
+  assert.equal(kid.slowUntil, 0);
+  assert.equal(kid.boostUntil, NOW + 100 + CONFIG.happyMeal.boostMs);
+});
+
+test('a venenous Happy Meal at one life eliminates without a catch or credit', () => {
+  const match = allHumanMatch('THV3');
+  match.coins = [];
+  match.nextFreezeRayAt = NOW + 1_000_000;
+  match.nextHappyMealAt = [NOW + 1_000_000, NOW + 1_000_000];
+  const kid = match.getPlayer('p-troublemakerA');
+  const dad = match.getPlayer('p-fatherA');
+  kid.lives = 1;
+  kid.coins = 3;
+  kid.hasFreezeRay = true;
+  match.lastCatcherId = dad.id;
+  const catchesBefore = match.stats.catches;
+  match.drainEvents();
+
+  const badMeal = { slot: 0, x: 8.5, y: 8.5, venenous: true };
+  match.happyMeals = [badMeal];
+  match.pickupHappyMeal(kid, badMeal, NOW);
+
+  assert.equal(kid.lives, 0);
+  assert.equal(kid.eliminated, true);
+  assert.equal(kid.coins, 0, 'coins are dropped like a grounding');
+  assert.equal(match.respawns.length, 3);
+  assert.equal(kid.hasFreezeRay, false, 'a carried Freeze Ray is lost');
+  const delay = match.nextFreezeRayAt - NOW;
+  assert.ok(delay >= CONFIG.freezeRay.respawnMinMs && delay <= CONFIG.freezeRay.respawnMaxMs);
+  assert.equal(kid.slowUntil, 0, 'an eliminated kid is not left slowed');
+  assert.equal(match.stats.catches, catchesBefore, 'no parent gets a catch credit');
+  assert.equal(match.lastCatcherId, dad.id, 'the previous catcher is unchanged');
+
+  const events = match.drainEvents();
+  const pickup = events.find((e) => e.type === 'happyMealPickup');
+  assert.equal(pickup.killed, true);
+  assert.equal(pickup.livesLeft, 0);
+  assert.equal(events.some((e) => e.type === 'catch'), false);
+  assert.equal(match.getSnapshot(NOW, false).players.find((p) => p.id === kid.id).eliminated, true);
+});
+
+test('the venenous slowdown lasts five seconds and is cleared by a catch', () => {
+  function moved(slowed) {
+    const match = allHumanMatch(slowed ? 'THV4a' : 'THV4b');
+    match.coins = [];
+    match.nextFreezeRayAt = NOW + 1_000_000;
+    match.nextHappyMealAt = [NOW + 1_000_000, NOW + 1_000_000];
+    for (const p of match.players) {
+      if (p.id !== 'p-troublemakerA') p.eliminated = true;
+    }
+    const kid = match.getPlayer('p-troublemakerA');
+    kid.eliminated = false;
+    kid.graceUntil = 0;
+    kid.x = 3.5; kid.y = 3.5;
+    for (let c = 3; c <= 12; c++) match.map.tiles[3 * match.map.cols + c] = 0;
+    if (slowed) kid.slowUntil = NOW + CONFIG.happyMeal.boostMs;
+    match.setInput(kid.id, { dx: 1, dy: 0 }, NOW);
+    match.tick(NOW, 1);
+    return kid.x - 3.5;
+  }
+  const normal = moved(false);
+  const slowed = moved(true);
+  assert.ok(slowed < normal, `slowed movement ${slowed} should be below ${normal}`);
+  assert.ok(Math.abs(slowed / normal - CONFIG.happyMeal.venenousSpeedMultiplier) < 0.001);
+
+  const match = new Match({ id: 'THV4c', seed: 3, humans: [], now: NOW });
+  match.coins = [];
+  match.nextFreezeRayAt = NOW + 1_000_000;
+  match.nextHappyMealAt = [NOW + 1_000_000, NOW + 1_000_000];
+  const dad = match.getPlayer('bot-fatherA-THV4c');
+  const child = match.getPlayer('bot-troublemakerA-THV4c');
+  child.lives = 2;
+  child.graceUntil = 0;
+  child.slowUntil = NOW + CONFIG.happyMeal.boostMs;
+  child.isBot = false;
+  dad.x = child.x; dad.y = child.y;
+
+  match.tick(NOW, 0.05);
+  assert.equal(child.lives, 1);
+  assert.equal(child.slowUntil, 0, 'the slowdown ends when the kid is grounded');
+  const shown = match.getSnapshot(NOW, false).players.find((p) => p.id === child.id);
+  assert.equal(shown.slowed, false);
+});

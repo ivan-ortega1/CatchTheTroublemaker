@@ -94,7 +94,7 @@ namespace CatchTheTroublemaker
         private Canvas canvas;
         private RectTransform homePanel, lobbyPanel, hudPanel, resultPanel, pausePanel;
         private Text toast, homeStatus, lobbyCodeCaption, lobbyCode, lobbyPlayers, lobbyNames, lobbyHint, familyCaption, familyHint, hudRole, hudLives;
-        private Text hudTimer, hudScoreA, hudScoreB, hudSprint, hudFreeze, hudBoost, resultTitle, resultReason, resultStats;
+        private Text hudTimer, hudScoreA, hudScoreB, hudSprint, hudFreeze, hudBoost, hudSlow, resultTitle, resultReason, resultStats;
         private Text spectatorHint;
         private float lastGhostIn;
         private RectTransform touchPad, sprintButtonRect, freezeButtonRect;
@@ -429,6 +429,8 @@ namespace CatchTheTroublemaker
                 new Vector2(1f, 1f), new Vector2(320, 50), new Vector2(-170, -240));
             hudBoost = CttUi.LabelAt(hudPanel, "Boost", "", 24, CttUi.Accent,
                 new Vector2(1f, 1f), new Vector2(320, 50), new Vector2(-170, -290));
+            hudSlow = CttUi.LabelAt(hudPanel, "Slow", "", 24, CttUi.Accent2,
+                new Vector2(1f, 1f), new Vector2(320, 50), new Vector2(-170, -340));
 
             CttUi.LabelAt(hudPanel, "Hint", CTTConfig.Tr("moveHint", ca), 21, CttUi.Muted,
                 new Vector2(0.5f, 0f), new Vector2(1400, 40), new Vector2(0, 36));
@@ -746,6 +748,7 @@ namespace CatchTheTroublemaker
             if (freezeButton != null) freezeButton.interactable = false;
             if (hudFreeze != null) hudFreeze.text = "";
             if (hudBoost != null) hudBoost.text = "";
+            if (hudSlow != null) hudSlow.text = "";
             if (Grounded) TouchUse = false;
             if (spectatorHint != null)
             {
@@ -823,6 +826,13 @@ namespace CatchTheTroublemaker
                 hudBoost.text = me.boosted && ghostInSeconds <= 0f
                     ? CTTConfig.Tr("mealBoost", ca) + " "
                         + (Mathf.Max(0f, me.boostIn) / 1000f).ToString("0.0") + "s"
+                    : "";
+            }
+            if (hudSlow != null)
+            {
+                hudSlow.text = me.slowed && ghostInSeconds <= 0f
+                    ? CTTConfig.Tr("mealSlow", ca) + " "
+                        + (Mathf.Max(0f, me.slowIn) / 1000f).ToString("0.0") + "s"
                     : "";
             }
         }

@@ -30,6 +30,9 @@ const I18N = {
     freezeHint: 'freeze ray', freezeShort: 'FREEZE', freezeReady: 'FREEZE RAY READY',
     freezeHeld: 'FREEZE RAY · fire with F', freezeFrozen: 'FROZEN', freezePickup: 'Freeze Ray picked up',
     mealPickup: 'Happy Meal! +1 life and a speed boost', mealBoost: 'SPEED BOOST',
+    mealVenenousPickup: 'Venenous Happy Meal! -1 life and slowed',
+    mealVenenousOut: 'Venenous Happy Meal! You are out',
+    mealSlow: 'SLOWED',
     sprintShort: 'SPRINT', canvasAria: 'Game map showing both families, coins and obstacles',
     spectatorOut: "You're out — spectating",
     spectatorHint: 'Drag to pan · scroll or +/− to zoom · WASD/arrows pan too',
@@ -75,6 +78,9 @@ const I18N = {
     freezeHint: 'raig congelador', freezeShort: 'CONGELA', freezeReady: 'RAIG CONGELADOR A PUNT',
     freezeHeld: 'RAIG CONGELADOR · prem F', freezeFrozen: 'CONGELAT', freezePickup: 'Has agafat el raig congelador',
     mealPickup: 'Menjar feliç! +1 vida i acceleració', mealBoost: 'ACCELERACIÓ',
+    mealVenenousPickup: 'Menjar feliç verenós! -1 vida i alentit',
+    mealVenenousOut: 'Menjar feliç verenós! Ets fora',
+    mealSlow: 'ALENTIT',
     sprintShort: 'ESPRINT', canvasAria: 'Mapa de la partida amb les dues famílies, monedes i obstacles',
     spectatorOut: 'Ets fora — espectador',
     spectatorHint: 'Arrossega per desplaçar · roda o +/− per ampliar · WASD/fletxes també',
@@ -838,7 +844,11 @@ function processEvents(events) {
     } else if (ev.type === 'happyMealPickup') {
       addParticles(ev.x, ev.y, '#ffd166', 14);
       playHappyMealSound();
-      if (ev.id === state.playerId) toast(t('mealPickup'), 'meal');
+      if (ev.id === state.playerId) {
+        const key = ev.killed ? 'mealVenenousOut'
+          : ev.venenous ? 'mealVenenousPickup' : 'mealPickup';
+        toast(t(key), 'meal');
+      }
     } else if (ev.type === 'freezeRay') {
       const length = state.config.freezeRay?.length || 7.5;
       state.rays.push({
@@ -1325,6 +1335,14 @@ function updateHUD(snap) {
   } else {
     boostEl.hidden = false;
     boostEl.textContent = `${t('mealBoost')} ${(me.boostIn / 1000).toFixed(1)}s`;
+  }
+
+  const slowEl = $('hud-slow');
+  if (!canUse || !me.slowed) {
+    slowEl.hidden = true;
+  } else {
+    slowEl.hidden = false;
+    slowEl.textContent = `${t('mealSlow')} ${(me.slowIn / 1000).toFixed(1)}s`;
   }
 }
 

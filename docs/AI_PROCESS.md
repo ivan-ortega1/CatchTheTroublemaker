@@ -796,3 +796,53 @@ partida, així que la pausa autoritativa el congela.
   i `/api/config` publica ambdues rutes.
 - Roslyn d'Unity 6: **0 errors** (només avisos preexistents de `FindFirstObjectByType`).
 - `git diff --check`: sense problemes d'espaiat.
+
+## 21. Variant verenosa del Happy Meal
+
+> "Some Happy Meals should be venenous with a low chance. They take one life
+> from the troublemaker without killing them unless only one life remains, and
+> slow them down for the same duration as the good speed boost. Keep the same
+> sprite and SFX; only the toast/HUD may reveal the difference. It must behave
+> identically in the authoritative server and in Unity P2P Solo/Multi."
+
+### Decisió
+
+La variant és una propietat de la casella (`venenous`), no un objecte nou:
+comparteixen sprite, halo, àudio i regles de contacte. El 15 % de les caselles
+són verenoses, resten 1 vida i multipliquen la velocitat per `0.8` durant els
+mateixos 5 s del boost bo. Amb exactament 1 vida, la darrera vida es perd i el
+nen queda a terra com en una captura: deixa caure les monedes i un eventual
+Freeze Ray, però cap pare rep crèdit ni s'emetrà l'esdeveniment `catch`. Recollir
+un tipus esborra el temporitzador de l'altre, així que boost i slowdown mai se
+supervenen. El llançament verenós fa servir un RNG dedicat per no desplaçar la
+seqüència de col·locació de les caselles.
+
+### Canvis
+
+- `server/config.js` i `P2PConfig` afegeixen `venenousChance: 0.15`,
+  `venenousLivesLoss: 1` i `venenousSpeedMultiplier: 0.8`; el rellotge de 5 s és
+  el mateix `boostMs` existent.
+- `server/engine.js` i `P2PEngine.cs` desenrotllen el llançament amb
+  `venomRand`, desplacen el càlcul de vida/velocitat a `pickupHappyMeal`, apliquen
+  el multiplicador al moviment i netegen `slowUntil` en ser agafat. El snapshot
+  exposa `happyMeals[].venenous`, `slowed` i `slowIn`; l'esdeveniment
+  `happyMealPickup` s'estén a `...|venenous|livesLeft|killed` conservant els
+  primers sis camps.
+- `P2PGame.ParseEvents` llegeix els tres camps nous i `CTTData` els reflectiona
+  a `CTTEvent`, `CTTHappyMeal` i `CTTPlayer`.
+- Navegador i Unity mostren només text: *toast* diferent per a verenós, per a
+  "fora de joc" i compte enrere `SLOWED`/`ALENTIT` al HUD; no hi ha sprites ni
+  àudio nous. La pausa autoritativa i el mode espectre resten intactes perquè
+  els temporitzadors segueixen sent temps de partida.
+
+### Verificació
+
+- `npm test`: **38/38**. Noves proves: RNG separat sense canvi de caselles,
+  pèrdua d'una vida amb slowdown, esborrament recíproc boost/slowdown, mort a
+  1 vida sense `catch` ni crèdit, multiplicador `0.8` i expiració als 5 s, i
+  pèrdua del slowdown en ser agafat.
+- `GET /api/config` i `/api/state` exposeixen els paràmetres i camps nous.
+- Roslyn d'Unity 6: **0 errors** (només avisos preexistents de
+  `FindFirstObjectByType`).
+- `git diff --check`: sense problemes d'espaiat. Cap *push*; només commits
+  locals.
