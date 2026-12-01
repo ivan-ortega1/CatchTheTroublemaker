@@ -62,7 +62,7 @@ namespace CatchTheTroublemaker
         public const int HappyMealLivesGain = 1;
         public const float HappyMealSpeedMultiplier = 1.35f;
         public const int HappyMealBoostMs = 5000;
-        public const float HappyMealVenenousChance = 0.15f;
+        public const float HappyMealVenenousChance = 0.25f;
         public const int HappyMealVenenousLivesLoss = 1;
         public const float HappyMealVenenousSpeedMultiplier = 0.8f;
         public const float HappyMealBotSeekRadius = 6f;
