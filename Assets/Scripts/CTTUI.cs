@@ -9,6 +9,7 @@ namespace CatchTheTroublemaker
     public static class CttUi
     {
         private static Font cachedFont;
+        private static bool fontSearched;
 
         public static Color Background => CTTConfig.Parse("#10152f");
         public static Color Panel => CTTConfig.Parse("#1b2350");
@@ -17,11 +18,29 @@ namespace CatchTheTroublemaker
         public static Color Muted => CTTConfig.Parse("#a9b4e0");
         public static Color Danger => CTTConfig.Parse("#ef476f");
 
+        /// <summary>Uses the project font assigned by UIManager before any label is built.</summary>
+        public static void SetFont(Font font)
+        {
+            if (font == null) return;
+            cachedFont = font;
+            fontSearched = true;
+        }
+
         public static Font Font
         {
             get
             {
                 if (cachedFont != null) return cachedFont;
+                if (fontSearched) return null;
+                fontSearched = true;
+
+                // Hand-built scenes may not carry the serialized font reference.
+                foreach (string path in new[] { "Fonts/DK_Black_Bamboo", "DK_Black_Bamboo" })
+                {
+                    var resource = Resources.Load<Font>(path);
+                    if (resource != null) { cachedFont = resource; return resource; }
+                }
+
                 foreach (string name in new[] { "LegacyRuntime.ttf", "Inter-Regular.ttf", "Arial.ttf" })
                 {
                     try

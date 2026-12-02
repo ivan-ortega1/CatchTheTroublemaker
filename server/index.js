@@ -31,6 +31,7 @@ const DIALOGUE_ROOT = path.join(ROOT, 'Assets', 'Audio', 'Dialogue');
 const ITEM_SPRITE_ROOT = path.join(ROOT, 'Assets', 'Sprites', 'Items');
 const EFFECT_SPRITE_ROOT = path.join(ROOT, 'Assets', 'Sprites', 'Effects');
 const ITEM_AUDIO_ROOT = path.join(ROOT, 'Assets', 'Audio', 'Items');
+const FONT_ROOT = path.join(ROOT, 'Assets', 'Fonts');
 const FALLBACK_FAMILIES = ['ClassicCaillou', 'EmilyAnderson', 'JonathanJohnson', 'LittleBill'];
 
 function discoverFamilies() {
@@ -111,6 +112,10 @@ const MIME = {
   '.ico': 'image/x-icon',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
 };
 
 function newCode() {
@@ -166,12 +171,14 @@ function serveStatic(res, pathname) {
   const isItemSprite = pathname.startsWith('/items/');
   const isEffectSprite = pathname.startsWith('/effects/');
   const isItemAudio = pathname.startsWith('/audio/items/');
+  const isFont = pathname.startsWith('/fonts/');
   const base = isCharacter
     ? path.join(ROOT, 'Assets', 'Sprites', 'Characters')
     : isDialogue ? DIALOGUE_ROOT
       : isItemSprite ? ITEM_SPRITE_ROOT
         : isEffectSprite ? EFFECT_SPRITE_ROOT
-          : isItemAudio ? ITEM_AUDIO_ROOT : PUBLIC_DIR;
+          : isItemAudio ? ITEM_AUDIO_ROOT
+            : isFont ? FONT_ROOT : PUBLIC_DIR;
   const relative = pathname === '/'
     ? 'index.html'
     : isCharacter
@@ -184,7 +191,9 @@ function serveStatic(res, pathname) {
             ? pathname.replace(/^\/+effects\//, '')
             : isItemAudio
               ? pathname.replace(/^\/+audio\/items\//, '')
-              : pathname.replace(/^\/+/, '');
+              : isFont
+                ? pathname.replace(/^\/+fonts\//, '')
+                : pathname.replace(/^\/+/, '');
   const target = path.resolve(base, relative);
   const rootFile = path.join(PUBLIC_DIR, 'index.html');
   if (!target.startsWith(base + path.sep) && target !== rootFile) {

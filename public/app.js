@@ -1,16 +1,16 @@
-/* Catch the Troublemaker — browser client.
+/* Catch the Troublemaker - browser client.
  * The server owns the simulation; this file only renders snapshots and sends intent. */
 
 const I18N = {
   en: {
     brand: 'Catch the Troublemaker', contrast: 'High contrast',
-    eyebrow: 'A shared-map party game · 2–6 players',
+    eyebrow: 'A shared-map party game - 2-6 players',
     heroTitle: 'One kid. Fifty coins. Two very tired parents.',
     heroLede: 'Two families share one random map. Parents can only catch their own child. Troublemakers just want to fill their pockets and disappear.',
     yourName: 'Your name', namePlaceholder: 'e.g. Marta', codePlaceholder: 'ABCDE',
     createRoom: 'Create room', joinRoom: 'Join room',
     rulesTitle: 'The rules',
-    rulesBody: 'A troublemaker wins the moment they hold 50 coins. Parents win by grounding both troublemakers — or by running out the clock.',
+    rulesBody: 'A troublemaker wins the moment they hold 50 coins. Parents win by grounding both troublemakers - or by running out the clock.',
     catchTitle: 'Family only',
     catchBody: 'Dad A and Mum A can catch Troublemaker A only. Wrong-family tags do nothing. Each kid has three lives and drops every coin when caught.',
     balanceTitle: 'Keeping it fair',
@@ -22,20 +22,20 @@ const I18N = {
     chooseFamilies: 'Choose the two families',
     familyHint: 'Host picks two different families. Click a chosen one to remove it.',
     familyA: 'A', familyB: 'B', needFamilies: 'Choose two different families before starting.',
-    startGame: 'Start game', leave: 'Leave room', free: 'Free · bot',
+    startGame: 'Start game', leave: 'Leave room', free: 'Free - bot',
     gameTitle: 'Game in progress', youAre: 'You are', spectator: 'Spectator',
     teamA: 'Family A', teamB: 'Family B', timeLeft: 'Time left', sprint: 'Sprint',
     sprinting: 'SPRINTING!', ready: 'Ready',
     moveHint: 'move', sprintHint: 'sprint', touchHint: 'Touch controls below on mobile',
     freezeHint: 'freeze ray', freezeShort: 'FREEZE', freezeReady: 'FREEZE RAY READY',
-    freezeHeld: 'FREEZE RAY · fire with F', freezeFrozen: 'FROZEN', freezePickup: 'Freeze Ray picked up',
+    freezeHeld: 'FREEZE RAY - fire with F', freezeFrozen: 'FROZEN', freezePickup: 'Freeze Ray picked up',
     mealPickup: 'Happy Meal! +1 life and a speed boost', mealBoost: 'SPEED BOOST',
     mealVenenousPickup: 'Venenous Happy Meal! -1 life and slowed',
     mealVenenousOut: 'Venenous Happy Meal! You are out',
     mealSlow: 'SLOWED',
     sprintShort: 'SPRINT', canvasAria: 'Game map showing both families, coins and obstacles',
-    spectatorOut: "You're out — spectating",
-    spectatorHint: 'Drag to pan · scroll or +/− to zoom · WASD/arrows pan too',
+    spectatorOut: "You're out - spectating",
+    spectatorHint: 'Drag to pan - scroll or +/- to zoom - WASD/arrows pan too',
     spectatorHintShort: 'GHOST CAMERA', zoomIn: 'Zoom in', zoomOut: 'Zoom out', resetView: 'Reset view',
     ghostIn: 'Ghost camera in', ghostSoon: 'GHOST CAMERA…',
     gameOver: 'Game over', playAgain: 'Play again', backHome: 'Back home',
@@ -48,21 +48,21 @@ const I18N = {
     statCoins: 'Coins collected', statCatches: 'Catches', statConfiscated: 'Confiscated',
     statTime: 'Duration', statLives: 'lives', statCoinsShort: 'coins',
     plusCoin: '+1 coin', caughtToast: 'Caught! Coins dropped', confiscated: 'Coin confiscated',
-    footer: 'Built as an AI-assisted project · Node.js + Server-Sent Events · no external dependencies',
+    footer: 'Built as an AI-assisted project - Node.js + Server-Sent Events - no external dependencies',
   },
   ca: {
     brand: 'Catch the Troublemaker', contrast: 'Alt contrast',
-    eyebrow: 'Un joc de mapa compartit · 2–6 jugadors',
+    eyebrow: 'Un joc de mapa compartit - 2-6 jugadors',
     heroTitle: 'Un nen. Cinquanta monedes. Dos pares molt cansats.',
     heroLede: 'Dues famílies comparteixen un mapa aleatori. Els pares només poden agafar el seu fill. Els entremaliats només volen omplir-se les butxaques i desaparèixer.',
     yourName: 'El teu nom', namePlaceholder: 'p. ex. Marta', codePlaceholder: 'ABCDE',
     createRoom: 'Crear sala', joinRoom: 'Unir-se',
     rulesTitle: 'Les regles',
-    rulesBody: 'Un entremaliat guanya en arribar a 50 monedes. Els pares guanyen si atrapen els dos entremaliats o si s’acaba el temps.',
+    rulesBody: 'Un entremaliat guanya en arribar a 50 monedes. Els pares guanyen si castiguen els dos entremaliats o si s’acaba el temps.',
     catchTitle: 'Només la família',
     catchBody: 'El Pare A i la Mare A només poden agafar l’Entremaliat A. Les etiquetes d’altra família no serveixen. Cada nen té tres vides i perd totes les monedes en ser atrapat.',
     balanceTitle: 'Equilibri',
-    balanceBody: 'Els nens corren més; els pares esprinten més i poden confiscar monedes. Els Menjars Feliços donen una vida i una acceleració als nens; el Raig Congelador pot aturar qualsevol equip. Els llocs buits els juguen bots.',
+    balanceBody: 'Els nens corren més; els pares esprinten més i poden confiscar monedes. Els Happy Meals donen una vida i una acceleració als nens; el Raig Congelador pot aturar qualsevol equip. Els llocs buits els juguen bots.',
     waitingRoom: 'Sala d’espera', lobbyTitle: 'Tria el teu lloc a la taula',
     roomCode: 'Codi de sala', copy: 'Copiar', copied: 'Copiat!',
     lobbyHint: 'Comparteix el codi. Els rols lliures els juguen bots, així que dues persones són suficients per començar.',
@@ -70,33 +70,33 @@ const I18N = {
     chooseFamilies: 'Tria les dues famílies',
     familyHint: 'L’amfitrió tria dues famílies diferents. Prem una de triada per treure-la.',
     familyA: 'A', familyB: 'B', needFamilies: 'Tria dues famílies diferents abans de començar.',
-    startGame: 'Començar', leave: 'Sortir', free: 'Lliure · bot',
+    startGame: 'Començar', leave: 'Sortir', free: 'Lliure - bot',
     gameTitle: 'Partida en curs', youAre: 'Ets', spectator: 'Espectador',
     teamA: 'Família A', teamB: 'Família B', timeLeft: 'Temps restant', sprint: 'Esprint',
     sprinting: 'ESPRINTANT!', ready: 'A punt',
     moveHint: 'moure’s', sprintHint: 'esprintar', touchHint: 'Controls tàctils a sota al mòbil',
     freezeHint: 'raig congelador', freezeShort: 'CONGELA', freezeReady: 'RAIG CONGELADOR A PUNT',
-    freezeHeld: 'RAIG CONGELADOR · prem F', freezeFrozen: 'CONGELAT', freezePickup: 'Has agafat el raig congelador',
-    mealPickup: 'Menjar feliç! +1 vida i acceleració', mealBoost: 'ACCELERACIÓ',
-    mealVenenousPickup: 'Menjar feliç verenós! -1 vida i alentit',
-    mealVenenousOut: 'Menjar feliç verenós! Ets fora',
+    freezeHeld: 'RAIG CONGELADOR - prem F', freezeFrozen: 'CONGELAT', freezePickup: 'Has agafat el raig congelador',
+    mealPickup: 'Happy Meal! +1 life and a speed boost', mealBoost: 'ACCELERACIÓ',
+    mealVenenousPickup: 'Venenous Happy Meal! -1 life and slowed',
+    mealVenenousOut: 'Venenous Happy Meal! You are out',
     mealSlow: 'ALENTIT',
     sprintShort: 'ESPRINT', canvasAria: 'Mapa de la partida amb les dues famílies, monedes i obstacles',
-    spectatorOut: 'Ets fora — espectador',
-    spectatorHint: 'Arrossega per desplaçar · roda o +/− per ampliar · WASD/fletxes també',
+    spectatorOut: 'Ets fora - espectador',
+    spectatorHint: 'Arrossega per desplaçar - roda o +/- per ampliar - WASD/fletxes també',
     spectatorHintShort: 'CÀMERA ESPECTRE', zoomIn: 'Amplia', zoomOut: 'Allunya', resetView: 'Restableix la vista',
     ghostIn: 'Càmera espectre en', ghostSoon: 'CÀMERA ESPECTRE…',
     gameOver: 'Fi de la partida', playAgain: 'Jugar de nou', backHome: 'Tornar a l’inici',
     parentsWin: 'Els pares guanyen!', kidsWin: 'se’n surt!',
     reasonGoal: 'Cinquanta monedes directes a les butxaques.',
-    reasonCaught: ' els dos entremaliats han estat posats a terra.',
+    reasonCaught: 'Els dos entremaliats han estat castigats.',
     reasonTimeout: 'El temps s’ha acabat abans de la meta.',
     resultVoice: 'Missatge del personatge', playVoice: 'Escoltar el missatge',
     voiceVictory: 'victòria', voiceDefeat: 'derrota',
     statCoins: 'Monedes recollides', statCatches: 'Captures', statConfiscated: 'Confiscades',
     statTime: 'Durada', statLives: 'vides', statCoinsShort: 'monedes',
     plusCoin: '+1 moneda', caughtToast: 'Atrapat! Monedes perdudes', confiscated: 'Moneda confiscada',
-    footer: 'Projecte desenvolupat amb IA · Node.js + Server-Sent Events · sense dependències externes',
+    footer: 'Projecte desenvolupat amb IA - Node.js + Server-Sent Events - sense dependències externes',
   },
 };
 
@@ -514,7 +514,7 @@ function renderLobby() {
         ${roleIcon(slot.role)}
         <span class="role-meta">
           <strong>${esc(roleName(slot.role))}</strong>
-          <small>${esc(teamName(slot.team))} · ${owner ? esc(owner.name) : esc(t('free'))}</small>
+          <small>${esc(teamName(slot.team))} - ${owner ? esc(owner.name) : esc(t('free'))}</small>
         </span>
       </button>`;
   }).join('');
@@ -1161,7 +1161,7 @@ function draw(now) {
       ctx.restore();
     }
 
-    ctx.font = `800 ${Math.max(9, scale * 0.36)}px system-ui, sans-serif`;
+    ctx.font = `800 ${Math.max(9, scale * 0.36)}px "DK Black Bamboo", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(8,10,28,0.85)';
     ctx.fillText(roleMeta(p.role).short, x, y + scale * 0.1);
@@ -1170,7 +1170,7 @@ function draw(now) {
 
     if (p.team === 'troublemakers') {
       const label = `${p.coins}/${state.snapshot.goal}`;
-      ctx.font = `800 ${Math.max(9, scale * 0.32)}px system-ui, sans-serif`;
+      ctx.font = `800 ${Math.max(9, scale * 0.32)}px "DK Black Bamboo", system-ui, sans-serif`;
       const width = ctx.measureText(label).width + scale * 0.3;
       roundRect(ctx, x - width / 2, y - scale * 0.95, width, scale * 0.42, scale * 0.12);
       ctx.fillStyle = 'rgba(10,13,34,0.88)';
@@ -1284,9 +1284,9 @@ function updateHUD(snap) {
     } else {
       const child = snap.players.find((p) => p.team === 'troublemakers' && p.family === me.family);
       if (me.team === 'troublemakers') {
-        $('hud-lives').textContent = `${me.coins}/${snap.goal} ${t('statCoinsShort')} · ${me.lives} ${t('statLives')}`;
+        $('hud-lives').textContent = `${me.coins}/${snap.goal} ${t('statCoinsShort')} - ${me.lives} ${t('statLives')}`;
       } else if (child) {
-        $('hud-lives').textContent = `${roleName(child.role)}: ${child.coins}/${snap.goal} ${t('statCoinsShort')} · ${child.lives} ${t('statLives')}`;
+        $('hud-lives').textContent = `${roleName(child.role)}: ${child.coins}/${snap.goal} ${t('statCoinsShort')} - ${child.lives} ${t('statLives')}`;
       }
     }
   }
@@ -1375,7 +1375,7 @@ function showResult(result) {
   const role = speakerRoleForResult(result);
   $('result-dialogue').hidden = false;
   $('result-dialogue-sprite').src = roleSprite(role);
-  $('result-dialogue-name').textContent = `${t('resultVoice')}: ${roleName(role)} · ` +
+  $('result-dialogue-name').textContent = `${t('resultVoice')}: ${roleName(role)} - ` +
     t(isParents ? 'voiceDefeat' : 'voiceVictory');
 
   const key = `${result.finishedAt}|${result.winnerTeam}|${result.dialogueId || ''}|${role}`;

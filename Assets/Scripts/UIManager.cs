@@ -29,6 +29,9 @@ namespace CatchTheTroublemaker
         public event Action PauseMenuRequested;
         public event Action PauseQuitRequested;
 
+        /// <summary>Project display font, assigned by the editor scene setup.</summary>
+        public Font uiFont;
+
         /// <summary>True when the home screen is configured for hostless LAN play.</summary>
         public bool P2pMode { get; private set; }
 
@@ -115,12 +118,18 @@ namespace CatchTheTroublemaker
         private Image hudRoleIcon;
         private Button startButton;
         private string[] lastFamilies = Array.Empty<string>();
+        private RectTransform toastHolder;
 
-        private void Awake() => EnsureBuilt();
+        private void Awake()
+        {
+            CttUi.SetFont(uiFont);
+            EnsureBuilt();
+        }
 
         public void Initialize(GameManager manager)
         {
             game = manager;
+            CttUi.SetFont(uiFont);
 
             // GameManager.Awake() may run before this component's Awake() when the
             // managers live on separate scene objects, so never assume Build() ran.
@@ -152,6 +161,7 @@ namespace CatchTheTroublemaker
 
         private void Build()
         {
+            CttUi.SetFont(uiFont);
             if (canvas != null) Destroy(canvas.gameObject);
             TouchX = TouchY = 0;
             TouchSprint = false;
@@ -190,9 +200,12 @@ namespace CatchTheTroublemaker
             // but before the toast so restart errors stay readable on top of it.
             BuildPause();
 
-            var toastHolder = CttUi.Rect("ToastHolder", canvas.transform);
-            CttUi.Place(toastHolder, new Vector2(0.5f, 1f), new Vector2(1100, 54), new Vector2(0, -128));
-            toast = CttUi.Label(toastHolder, "Toast", "", 26, CttUi.Accent);
+            toastHolder = CttUi.Rect("ToastHolder", canvas.transform);
+            CttUi.Place(toastHolder, new Vector2(0.5f, 1f), new Vector2(1100, 56), new Vector2(0, -182));
+            toast = CttUi.Label(toastHolder, "Toast", "", 24, CttUi.Accent);
+            toast.resizeTextForBestFit = true;
+            toast.resizeTextMinSize = 16;
+            toast.resizeTextMaxSize = 24;
 
             if (P2pMode) SetP2pMode(true);
         }
@@ -224,7 +237,7 @@ namespace CatchTheTroublemaker
             bool ca = game != null && game.Catalan;
 
             CttUi.Label(At(card, "Title", 1000, 84, 46), "Text", CTTConfig.Tr("title", ca), 58, CttUi.Accent);
-            CttUi.Label(At(card, "Tagline", 1000, 54, 114), "Text", CTTConfig.Tr("tagline", ca), 28, CttUi.Muted);
+            CttUi.Label(At(card, "Tagline", 1000, 54, 118), "Text", CTTConfig.Tr("tagline", ca), 28, CttUi.Muted);
 
             // The six characters use the art of the selected families (defaults
             // before a room chooses a pair).
@@ -249,7 +262,7 @@ namespace CatchTheTroublemaker
             serverCaptionLabel = CttUi.Label(At(card, "ServerCaption", 900, 32, 362), "Text",
                 CTTConfig.Tr("server", ca), 22, CttUi.Muted, TextAnchor.MiddleLeft);
             serverField = CttUi.Field(card, "Server", CTTConfig.DefaultServer, CTTApi.ServerUrl,
-                new Vector2(0.5f, 1f), new Vector2(470, 56), new Vector2(-265, -412));
+                new Vector2(0.5f, 1f), new Vector2(410, 56), new Vector2(-270, -412));
             // Commit as soon as the field loses focus or Enter is pressed, so the URL
             // is stored even if the player never presses TEST/Create/Join.
             serverField.onEndEdit.AddListener(_ => ApplyServer());
@@ -280,8 +293,8 @@ namespace CatchTheTroublemaker
                 () => { ApplyServer(); JoinRequested?.Invoke(joinField.text.Trim().ToUpperInvariant()); },
                 new Vector2(0.5f, 1f), new Vector2(300, 60), new Vector2(320, -590), 26);
 
-            CttUi.Label(At(card, "Rules", 960, 150, 700), "Text", CTTConfig.Tr("rules", ca), 22, CttUi.Muted);
-            homeStatus = CttUi.Label(At(card, "Status", 960, 40, 830), "Text", "", 24, CttUi.Danger);
+            CttUi.Label(At(card, "Rules", 960, 136, 700), "Text", CTTConfig.Tr("rules", ca), 22, CttUi.Muted);
+            homeStatus = CttUi.Label(At(card, "Status", 960, 36, 846), "Text", "", 22, CttUi.Danger);
         }
 
         private void BuildLobby()
@@ -291,31 +304,41 @@ namespace CatchTheTroublemaker
             RectTransform card = CardInner(lobbyPanel, 1120, 900);
             bool ca = game != null && game.Catalan;
 
-            lobbyCodeCaption = CttUi.Label(At(card, "Title", 1000, 60, 40), "Text",
-                CTTConfig.Tr("roomCode", ca), 36, CttUi.Accent);
-            lobbyCode = CttUi.Label(At(card, "Code", 1000, 84, 108), "Text", "", 60, Color.white);
-            lobbyPlayers = CttUi.Label(At(card, "Players", 1000, 40, 172), "Text", "", 26, CttUi.Muted);
-            lobbyNames = CttUi.Label(At(card, "PlayerNames", 1000, 40, 208), "Text", "", 20, CttUi.Accent);
-            lobbyHint = CttUi.Label(At(card, "LobbyHint", 1000, 28, 250), "Text", "", 20, CttUi.Danger);
-            familyCaption = CttUi.Label(At(card, "FamiliesCaption", 1000, 40, 276), "Text",
-                CTTConfig.Tr("chooseFamilies", ca), 24, CttUi.Muted);
-            familyHint = CttUi.Label(At(card, "FamiliesHint", 1000, 26, 312), "Text",
-                CTTConfig.Tr("familyHint", ca), 16, CttUi.Muted);
+            lobbyCodeCaption = CttUi.Label(At(card, "Title", 1000, 36, 32), "Text",
+                CTTConfig.Tr("roomCode", ca), 34, CttUi.Accent);
+            lobbyCode = CttUi.Label(At(card, "Code", 1000, 84, 72), "Text", "", 60, Color.white);
+            lobbyPlayers = CttUi.Label(At(card, "Players", 1000, 28, 164), "Text", "", 24, CttUi.Muted);
+            lobbyNames = CttUi.Label(At(card, "PlayerNames", 1000, 48, 196), "Text", "", 20, CttUi.Accent);
+            lobbyNames.resizeTextForBestFit = true;
+            lobbyNames.resizeTextMinSize = 12;
+            lobbyNames.resizeTextMaxSize = 20;
+            lobbyHint = CttUi.Label(At(card, "LobbyHint", 1000, 26, 248), "Text", "", 18, CttUi.Danger);
+            familyCaption = CttUi.Label(At(card, "FamiliesCaption", 1000, 34, 280), "Text",
+                CTTConfig.Tr("chooseFamilies", ca), 22, CttUi.Muted);
+            familyHint = CttUi.Label(At(card, "FamiliesHint", 1000, 22, 316), "Text",
+                CTTConfig.Tr("familyHint", ca), 15, CttUi.Muted);
             BuildFamilyCards(card);
 
-            CttUi.Label(At(card, "RolesCaption", 1000, 40, 470), "Text",
-                CTTConfig.Tr("chooseRole", ca), 22, CttUi.Muted);
+            CttUi.Label(At(card, "RolesCaption", 1000, 32, 458), "Text",
+                CTTConfig.Tr("chooseRole", ca), 20, CttUi.Muted);
 
             // Each role card shows the actual character art of its family.
             for (int i = 0; i < CTTConfig.RoleOrder.Length; i++)
             {
                 string role = CTTConfig.RoleOrder[i];
                 float x = (i % 3 - 1) * 360f;
-                float y = 520f + (i / 3) * 110f;
+                float y = 504f + (i / 3) * 100f;
                 Button button = CttUi.Button(card, "Role_" + role, "", CttUi.Panel,
                     () => RoleRequested?.Invoke(role),
-                    new Vector2(0.5f, 1f), new Vector2(340, 100), new Vector2(x, -y), 20);
+                    new Vector2(0.5f, 1f), new Vector2(340, 92), new Vector2(x, -y), 20);
                 roleButtons[i] = button;
+                var caption = button.GetComponentInChildren<Text>();
+                if (caption != null)
+                {
+                    caption.resizeTextForBestFit = true;
+                    caption.resizeTextMinSize = 12;
+                    caption.resizeTextMaxSize = 20;
+                }
 
                 roleCardIcons[i] = CttUi.SpriteImage(button.transform, "Character",
                     CTTCharacterCatalog.SpriteForRole(lastFamilies, role),
@@ -326,10 +349,10 @@ namespace CatchTheTroublemaker
 
             startButton = CttUi.Button(card, "Start", CTTConfig.Tr("start", ca), CttUi.Accent,
                 () => StartRequested?.Invoke(),
-                new Vector2(0.5f, 1f), new Vector2(700, 66), new Vector2(0, -760), 28);
+                new Vector2(0.5f, 1f), new Vector2(700, 60), new Vector2(0, -706), 28);
             CttUi.Button(card, "Leave", CTTConfig.Tr("leave", ca), CttUi.Panel,
                 () => LeaveRequested?.Invoke(),
-                new Vector2(0.5f, 1f), new Vector2(300, 44), new Vector2(0, -838), 20);
+                new Vector2(0.5f, 1f), new Vector2(300, 40), new Vector2(0, -776), 20);
         }
 
         /// <summary>Four family cards, each showing the troublemaker + father + mother sprites.</summary>
@@ -361,7 +384,7 @@ namespace CatchTheTroublemaker
 
                 Button button = CttUi.Button(card, "Family_" + id, "", CttUi.Panel,
                     () => FamilyRequested?.Invoke(id),
-                    new Vector2(0.5f, 1f), new Vector2(250, 110), new Vector2(x, -350), 18);
+                    new Vector2(0.5f, 1f), new Vector2(250, 110), new Vector2(x, -342), 18);
                 familyButtons.Add(button);
                 familyIds.Add(id);
 
@@ -432,8 +455,8 @@ namespace CatchTheTroublemaker
             hudSlow = CttUi.LabelAt(hudPanel, "Slow", "", 24, CttUi.Accent2,
                 new Vector2(1f, 1f), new Vector2(320, 50), new Vector2(-170, -340));
 
-            CttUi.LabelAt(hudPanel, "Hint", CTTConfig.Tr("moveHint", ca), 21, CttUi.Muted,
-                new Vector2(0.5f, 0f), new Vector2(1400, 40), new Vector2(0, 36));
+            CttUi.LabelAt(hudPanel, "Hint", CTTConfig.Tr("moveHint", ca), 20, CttUi.Muted,
+                new Vector2(0.5f, 0f), new Vector2(1300, 44), new Vector2(0, 444));
 
             spectatorHint = CttUi.LabelAt(hudPanel, "SpectatorHint", "", 22, CttUi.Accent,
                 new Vector2(0.5f, 0f), new Vector2(1300, 50), new Vector2(0, 210));
@@ -508,24 +531,30 @@ namespace CatchTheTroublemaker
             });
             CttUi.Label(rt, "Arrow", new string(new[]
             {
-                direction == Vector2.up ? '▲' : direction == Vector2.down ? '▼' :
-                direction == Vector2.left ? '◀' : '▶'
+                direction == Vector2.up ? '^' : direction == Vector2.down ? 'v' :
+                direction == Vector2.left ? '<' : '>'
             }, 0, 1), 44, Color.white);
         }
 
         private void BuildResult()
         {
             resultPanel = Card("ResultPanel");
-            RectTransform card = CardInner(resultPanel, 1080, 780);
+            RectTransform card = CardInner(resultPanel, 1080, 820);
             bool ca = game != null && game.Catalan;
 
-            CttUi.Label(At(card, "Over", 1000, 60, 50), "Text", CTTConfig.Tr("gameOver", ca), 34, CttUi.Muted);
-            resultTitle = CttUi.Label(At(card, "Title", 1000, 90, 130), "Text", "", 56, CttUi.Accent);
-            resultReason = CttUi.Label(At(card, "Reason", 1000, 70, 224), "Text", "", 28, CttUi.Muted);
-            resultStats = CttUi.Label(At(card, "Stats", 980, 270, 336), "Text", "", 25, Color.white, TextAnchor.UpperCenter);
+            CttUi.Label(At(card, "Over", 1000, 50, 36), "Text", CTTConfig.Tr("gameOver", ca), 34, CttUi.Muted);
+            resultTitle = CttUi.Label(At(card, "Title", 1000, 80, 100), "Text", "", 56, CttUi.Accent);
+            resultReason = CttUi.Label(At(card, "Reason", 1000, 52, 186), "Text", "", 28, CttUi.Muted);
+            resultReason.resizeTextForBestFit = true;
+            resultReason.resizeTextMinSize = 18;
+            resultReason.resizeTextMaxSize = 28;
+            resultStats = CttUi.Label(At(card, "Stats", 980, 270, 246), "Text", "", 24, Color.white, TextAnchor.UpperCenter);
+            resultStats.resizeTextForBestFit = true;
+            resultStats.resizeTextMinSize = 16;
+            resultStats.resizeTextMaxSize = 24;
 
             // The voice line is attributed to the troublemaker who "said" it.
-            RectTransform speaker = At(card, "ResultSpeaker", 980, 96, 496);
+            RectTransform speaker = At(card, "ResultSpeaker", 980, 76, 522);
             resultSpeakerIcon = CttUi.SpriteImage(speaker, "Speaker", null, new Vector2(48, 62),
                 new Vector2(0f, 0.5f), new Vector2(46, 0), CttUi.Muted);
             resultSpeakerLabel = CttUi.LabelAt(speaker, "SpeakerLabel", "", 24, CttUi.Accent2,
@@ -533,10 +562,10 @@ namespace CatchTheTroublemaker
 
             CttUi.Button(card, "Again", CTTConfig.Tr("playAgain", ca), CttUi.Accent,
                 () => RematchRequested?.Invoke(),
-                new Vector2(0.5f, 1f), new Vector2(700, 74), new Vector2(0, -636), 32);
+                new Vector2(0.5f, 1f), new Vector2(700, 66), new Vector2(0, -608), 32);
             CttUi.Button(card, "Home", CTTConfig.Tr("backHome", ca), CttUi.Panel,
                 () => LeaveRequested?.Invoke(),
-                new Vector2(0.5f, 1f), new Vector2(400, 60), new Vector2(0, -726), 24);
+                new Vector2(0.5f, 1f), new Vector2(400, 56), new Vector2(0, -694), 24);
         }
 
         private void BuildPause()
@@ -601,6 +630,9 @@ namespace CatchTheTroublemaker
         {
             EnsureBuilt();
             phase = target;
+            if (toastHolder != null)
+                toastHolder.anchoredPosition = new Vector2(0,
+                    target == GamePhase.Playing ? -182 : -28);
             homePanel.gameObject.SetActive(target == GamePhase.Home);
             lobbyPanel.gameObject.SetActive(target == GamePhase.Lobby);
             hudPanel.gameObject.SetActive(target == GamePhase.Playing);
@@ -638,7 +670,9 @@ namespace CatchTheTroublemaker
         public void Toast(string message)
         {
             if (toast == null) return;
-            toast.text = message ?? "";
+            // The home screen already has its own status line; do not draw a
+            // second copy over the menu card.
+            toast.text = phase == GamePhase.Home ? "" : (message ?? "");
             if (homeStatus != null && phase == GamePhase.Home) homeStatus.text = message ?? "";
         }
 
@@ -665,7 +699,7 @@ namespace CatchTheTroublemaker
                 if (p.id == lobby.hostId) label += " [" + CTTConfig.Tr("host", ca) + "]";
                 names.Add(label);
             }
-            if (lobbyNames != null) lobbyNames.text = string.Join("   •   ", names);
+            if (lobbyNames != null) lobbyNames.text = string.Join("   -   ", names);
 
             bool enough = !multiplayer || humans >= CTTConfig.P2pMinRealPlayers;
             bool rolesChosen = lobby.players != null && lobby.players.Length > 0
@@ -705,7 +739,7 @@ namespace CatchTheTroublemaker
                 bool mine = slot.takenBy == playerId;
                 roleButtons[index].GetComponentInChildren<Text>().text =
                     shortName + "\n" + (taken.ContainsKey(slot.role) ? taken[slot.role] : CTTConfig.Tr("free", ca))
-                    + (mine ? "  ✓" : "");
+                    + (mine ? "  OK" : "");
             }
         }
 
@@ -854,7 +888,7 @@ namespace CatchTheTroublemaker
                     ? Vector3.one * 1.18f : Vector3.one;
                 rosterLabels[index].color = p.id == playerId ? CttUi.Accent : CttUi.Muted;
                 rosterLabels[index].text = CTTConfig.ShortOf(p.role) +
-                    (p.isBot ? " ·" : "") + (p.id == playerId ? " ★" : "");
+                    (p.isBot ? " (bot)" : "") + (p.id == playerId ? " *" : "");
             }
         }
 
@@ -873,7 +907,7 @@ namespace CatchTheTroublemaker
                 CTTCharacterCatalog.SpriteForRole(lastFamilies, role), CttUi.Muted);
             resultSpeakerLabel.text = result == null ? "" :
                 CTTConfig.Tr("resultVoice", ca) + ": " + CTTConfig.RoleName(role, ca) +
-                " · " + CTTConfig.Tr(voiceVictory ? "voiceVictory" : "voiceDefeat", ca);
+                " - " + CTTConfig.Tr(voiceVictory ? "voiceVictory" : "voiceDefeat", ca);
 
             var sb = new System.Text.StringBuilder();
             if (result == null) { resultStats.text = ""; return; }
@@ -887,7 +921,7 @@ namespace CatchTheTroublemaker
             foreach (CTTStanding standing in result.standings ?? Array.Empty<CTTStanding>())
             {
                 sb.Append(CTTConfig.ShortOf(standing.role)).Append("  ").Append(standing.name)
-                  .Append("  —  ").Append(standing.coins).Append(' ').Append(ca ? "monedes" : "coins").Append('\n');
+                  .Append("  -  ").Append(standing.coins).Append(' ').Append(ca ? "monedes" : "coins").Append('\n');
             }
             resultStats.text = sb.ToString();
         }

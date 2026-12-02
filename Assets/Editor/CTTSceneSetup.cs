@@ -23,6 +23,7 @@ namespace CatchTheTroublemaker.Editor
         private const string HoverSfx = "Assets/Audio/Sound/SFX_ButtonPress.wav";
         private const string PressSfx = "Assets/Audio/Sound/SFX_ButtonHover.wav";
         private const string CoinSfx = "Assets/Audio/Sound/SFX_CoinPickup.mp3";
+        private const string UiFontPath = "Assets/Fonts/DK_Black_Bamboo.ttf";
 
         [MenuItem("Tools/Catch the Troublemaker/Reset Connection Settings")]
         public static void ResetConnectionSettings()
@@ -73,6 +74,11 @@ namespace CatchTheTroublemaker.Editor
             manager.ui = ui;
             manager.board = board;
             manager.playerInput = input;
+
+            ui.uiFont = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
+            if (ui.uiFont == null)
+                Debug.LogWarning("[CTT] Display font missing: " + UiFontPath);
+            EditorUtility.SetDirty(ui);
 
             ConfigureMusic(manager);
 

@@ -17,7 +17,7 @@
       </div>
       <div class="topbar-actions">
         <div class="font-size" role="group" aria-label="Text size">
-          <button id="btn-font-minus" class="icon-btn" aria-label="Decrease text size">A−</button>
+          <button id="btn-font-minus" class="icon-btn" aria-label="Decrease text size">A-</button>
           <button id="btn-font-plus" class="icon-btn" aria-label="Increase text size">A+</button>
         </div>
         <button id="btn-contrast" class="chip" aria-pressed="false" aria-label="Toggle high contrast" data-i18n="contrast">High contrast</button>
@@ -30,7 +30,7 @@
       <section id="screen-home" class="screen active" aria-labelledby="home-title">
         <div class="hero">
           <div class="hero-copy">
-            <p class="eyebrow" data-i18n="eyebrow">A shared-map party game · 2–6 players</p>
+            <p class="eyebrow" data-i18n="eyebrow">A shared-map party game - 2-6 players</p>
             <h1 id="home-title" data-i18n="heroTitle">One kid. Fifty coins. Two very tired parents.</h1>
             <p class="lede" data-i18n="heroLede">
               Two families share one random map. Parents can only catch <em>their own</em>
@@ -66,7 +66,7 @@
           <article class="info-card">
             <span class="card-num">01</span>
             <h2 data-i18n="rulesTitle">The rules</h2>
-            <p data-i18n="rulesBody">A troublemaker wins the moment they hold 50 coins. Parents win by grounding both troublemakers — or by running out the clock.</p>
+            <p data-i18n="rulesBody">A troublemaker wins the moment they hold 50 coins. Parents win by grounding both troublemakers - or by running out the clock.</p>
           </article>
           <article class="info-card">
             <span class="card-num">02</span>
@@ -125,7 +125,7 @@
         <div class="hud">
           <div class="hud-block hud-role">
             <span class="hud-label" data-i18n="youAre">You are</span>
-            <strong id="hud-role" class="role-pill">—</strong>
+            <strong id="hud-role" class="role-pill">-</strong>
             <span id="hud-lives" class="hud-sub"></span>
             <span id="hud-freeze" class="hud-sub freeze-status" hidden></span>
             <span id="hud-boost" class="hud-sub boost-status" hidden></span>
@@ -159,10 +159,10 @@
                   aria-label="Game map showing both families, coins and obstacles"></canvas>
           <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
           <div id="spectator-banner" class="spectator-banner" hidden>
-            <strong data-i18n="spectatorOut">You're out — spectating</strong>
-            <span data-i18n="spectatorHint">Drag to pan · scroll or +/− to zoom · WASD/arrows pan too</span>
+            <strong data-i18n="spectatorOut">You're out - spectating</strong>
+            <span data-i18n="spectatorHint">Drag to pan - scroll or +/- to zoom - WASD/arrows pan too</span>
             <div class="spectator-controls">
-              <button id="btn-zoom-out" class="spectator-btn" data-i18n-aria="zoomOut" aria-label="Zoom out">−</button>
+              <button id="btn-zoom-out" class="spectator-btn" data-i18n-aria="zoomOut" aria-label="Zoom out">-</button>
               <button id="btn-reset-view" class="spectator-btn wide" data-i18n="resetView">Reset view</button>
               <button id="btn-zoom-in" class="spectator-btn" data-i18n-aria="zoomIn" aria-label="Zoom in">+</button>
             </div>
@@ -170,16 +170,16 @@
         </div>
 
         <div class="controls-row">
-          <p class="hint"><kbd>WASD</kbd> / <kbd>↑←↓→</kbd> <span data-i18n="moveHint">move</span> ·
-            <kbd>Space</kbd> <span data-i18n="sprintHint">sprint</span> ·
-            <kbd>F</kbd> <span data-i18n="freezeHint">freeze ray</span> ·
+          <p class="hint"><kbd>WASD</kbd> / <kbd>Arrows</kbd> <span data-i18n="moveHint">move</span> -
+            <kbd>Space</kbd> <span data-i18n="sprintHint">sprint</span> -
+            <kbd>F</kbd> <span data-i18n="freezeHint">freeze ray</span> -
             <span data-i18n="touchHint">Touch controls below on mobile</span></p>
           <div class="touch-controls" aria-label="Touch controls">
             <div class="dpad">
-              <button class="pad" data-dir="up" aria-label="Move up">▲</button>
-              <button class="pad" data-dir="left" aria-label="Move left">◀</button>
-              <button class="pad" data-dir="down" aria-label="Move down">▼</button>
-              <button class="pad" data-dir="right" aria-label="Move right">▶</button>
+              <button class="pad" data-dir="up" aria-label="Move up">^</button>
+              <button class="pad" data-dir="left" aria-label="Move left">&lt;</button>
+              <button class="pad" data-dir="down" aria-label="Move down">v</button>
+              <button class="pad" data-dir="right" aria-label="Move right">&gt;</button>
             </div>
             <button id="btn-sprint" class="pad sprint-pad" aria-label="Sprint" data-i18n="sprintShort">SPRINT</button>
             <button id="btn-freeze" class="pad freeze-pad" aria-label="Freeze ray" data-i18n="freezeShort">FREEZE</button>
@@ -191,7 +191,7 @@
       <section id="screen-result" class="screen" aria-labelledby="result-title">
         <div class="result-card">
           <p class="eyebrow" data-i18n="gameOver">Game over</p>
-          <h1 id="result-title">—</h1>
+          <h1 id="result-title">-</h1>
           <p id="result-reason" class="lede"></p>
           <div id="result-stats" class="result-stats"></div>
           <div id="result-dialogue" class="result-dialogue" hidden>
@@ -210,7 +210,7 @@
     </main>
 
     <footer>
-      <span data-i18n="footer">Built as an AI-assisted project · Node.js + Server-Sent Events · no external dependencies</span>
+      <span data-i18n="footer">Built as an AI-assisted project - Node.js + Server-Sent Events - no external dependencies</span>
     </footer>
   </div>
   <script type="module" src="app.js"></script>

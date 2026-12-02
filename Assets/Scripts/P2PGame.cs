@@ -358,7 +358,7 @@ namespace CatchTheTroublemaker
                 if (transport != null) transport.HostId = hostId;
             }
             if (match != null && participants.Contains(id))
-                Error?.Invoke("A player left the match — restart from the result screen.");
+                Error?.Invoke("A player left the match - restart from the result screen.");
             LobbyChanged?.Invoke(BuildLobby());
         }
 

@@ -846,3 +846,56 @@ seqüència de col·locació de les caselles.
   `FindFirstObjectByType`).
 - `git diff --check`: sense problemes d'espaiat. Cap *push*; només commits
   locals.
+
+## 22. Català, Happy Meal anglès i tipografia DK Black Bamboo
+
+> "In Catalan, 'grounded' must use castigat/castigada/castigats/castigades and
+> correct forms of castigar, not 'posat a terra'. Do not localize 'Happy Meal'
+> item text; keep it in English in all languages. Find and fix all game text
+> that can overlap in the UI. Change the font of all text in the game to
+> Assets/Fonts/DK_Black_Bamboo."
+
+### Decisió
+
+La paraula *grounded* es tradueix pel verb **castigar**, no per *posar a terra*.
+Els missatges d'objecte són noms propis del joc i es queden en anglès a tots dos
+idiomes; la prosa catalana pot dir "Happy Meals" sense traduir la marca. La
+tipografia és comuna al navegador i a Unity: el TTF s'importa com a `Font`, se
+serveix per HTTP i s'assigna abans de construir cap pantalla. Com que el fitxer
+només inclou llatí occidental, els símbols decoratius que no hi són (`•`, `·`,
+`—`, `−`, `★`, `✓`, fletxes) s'han substituït per equivalents ASCII als textos
+visibles; així no apareixen glifs buits a `uGUI`.
+
+### Canvis
+
+- `CTTConfig.cs`: regles i `reasonCaught` catalans amb *castiguen* /
+  *castigats*; els tres textos `meal*` són idèntics en anglès. `public/app.js`
+  fa el mateix a `rulesBody`, `reasonCaught`, `mealPickup`,
+  `mealVenenousPickup`, `mealVenenousOut` i `balanceBody`.
+- Navegador: `@font-face` carrega `/fonts/DK_Black_Bamboo.ttf`; el servidor
+  exposa `Assets/Fonts` amb MIME `font/ttf` i el `body` i els textos del canvas
+  (`ctx.font`) fan servir `"DK Black Bamboo"` amb *fallback* del sistema.
+- Unity: `UIManager.uiFont` apunta al TTF, `CTTSceneSetup` el torna a assignar
+  en regenerar l'escena i `CttUi.SetFont()` el fixa abans de cada `Build()`.
+  `CttUi.Font` també intenta `Resources.Load` i, si no hi és, manté els
+  tipus de lletra integrats com a resguard.
+- Superposicions: Home separa el camp del servidor dels botons FIND/TEST/MODE,
+  regles i estat; Lobby compacta codi, jugadors, noms, pistes, famílies, rols i
+  START/LEAVE sense trepitjar-se; Result separa estadístiques, línia de veu i
+  botons; el HUD mou la pista per sobre dels controls tàctils i el *toast*
+  canvia de posició segons la fase. Al navegador s'afegeixen `min-width: 0`,
+  wrapping i ajust de textos llargs.
+
+### Verificació
+
+- `npm test`: **38/38**.
+- Roslyn d'Unity 6: **0 errors** (només avisos preexistents de
+  `FindFirstObjectByType`).
+- `node --check public/app.js` i `node --check server/index.js`: correctes.
+- Ruta `/fonts/DK_Black_Bamboo.ttf`: HTTP 200, `font/ttf`; el navegador
+  confirma `document.fonts` amb `DK Black Bamboo` en estat `loaded`.
+- Inspecció del DOM a 1000 px: sense desbordaments de pàgina ni encavalcaments
+  als blocs de Home/Lobby; només l'art decoratiu girat i els sprites de família
+  sobresurten uns píxels dins del seu propi contenidor.
+- `git diff --check`: sense problemes d'espaiat. Cap *push*; només commits
+  locals.
