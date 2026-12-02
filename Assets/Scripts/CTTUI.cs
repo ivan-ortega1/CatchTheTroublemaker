@@ -11,12 +11,12 @@ namespace CatchTheTroublemaker
         private static Font cachedFont;
         private static bool fontSearched;
 
-        public static Color Background => CTTConfig.Parse("#10152f");
-        public static Color Panel => CTTConfig.Parse("#1b2350");
+        public static Color Background => CTTConfig.Parse("#171129");
+        public static Color Panel => CTTConfig.Parse("#2e2148");
         public static Color Accent => CTTConfig.Parse("#ffd166");
-        public static Color Accent2 => CTTConfig.Parse("#4cc9f0");
-        public static Color Muted => CTTConfig.Parse("#a9b4e0");
-        public static Color Danger => CTTConfig.Parse("#ef476f");
+        public static Color Accent2 => CTTConfig.Parse("#5fd6c5");
+        public static Color Muted => CTTConfig.Parse("#cbb9dc");
+        public static Color Danger => CTTConfig.Parse("#ff6b8a");
 
         /// <summary>Uses the project font assigned by UIManager before any label is built.</summary>
         public static void SetFont(Font font)
@@ -144,7 +144,7 @@ namespace CatchTheTroublemaker
             var rt = Rect(name, parent);
             Place(rt, anchor, size, position);
             var image = rt.gameObject.AddComponent<Image>();
-            image.color = CTTConfig.Parse("#0d1230");
+            image.color = CTTConfig.Parse("#1a1229");
             var field = rt.gameObject.AddComponent<InputField>();
             field.lineType = InputField.LineType.SingleLine;
             field.caretColor = Accent;

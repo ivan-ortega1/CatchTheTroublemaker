@@ -24,6 +24,14 @@ namespace CatchTheTroublemaker
             { "fatherB", "#4cc9f0" }, { "motherB", "#8ac4ff" }, { "troublemakerB", "#9b5de5" },
         };
 
+        // Accents sampled from the four playable families' art. They keep the
+        // menus visually tied to the cast while A/B role colours stay untouched.
+        private static readonly Dictionary<string, string> FamilyColors = new Dictionary<string, string>
+        {
+            { "ClassicCaillou", "#7fc46a" }, { "EmilyAnderson", "#a06be0" },
+            { "JonathanJohnson", "#4fc3b0" }, { "LittleBill", "#f2933f" },
+        };
+
         private static readonly Dictionary<string, string> RoleShort = new Dictionary<string, string>
         {
             { "fatherA", "FA" }, { "motherA", "MA" }, { "troublemakerA", "TA" },
@@ -51,6 +59,14 @@ namespace CatchTheTroublemaker
                 }
             }
             return Parse(RoleColors.ContainsKey(role) ? RoleColors[role] : "#ffffff");
+        }
+
+        /// <summary>Accent sampled from a family's art; used by menu cards and ribbons.</summary>
+        public static Color FamilyColor(string familyId)
+        {
+            if (familyId != null && FamilyColors.TryGetValue(familyId, out string hex))
+                return Parse(hex);
+            return Parse("#ffd166");
         }
 
         public static string ShortOf(string role) =>

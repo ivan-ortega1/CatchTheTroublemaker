@@ -117,6 +117,16 @@ const FAMILY_NAMES = {
   JonathanJohnson: 'The Johnsons',
   LittleBill: 'The Bills',
 };
+// Accents sampled from each family's character art. The lobby cards, hero
+// portraits and family badges share these colours so the menu feels like the
+// cast it represents instead of a generic dark theme.
+const FAMILY_ACCENTS = {
+  ClassicCaillou: '#7fc46a',
+  EmilyAnderson: '#a06be0',
+  JonathanJohnson: '#4fc3b0',
+  LittleBill: '#f2933f',
+};
+const familyAccent = (id) => FAMILY_ACCENTS[id] || '#ffd166';
 const dialogueUrl = (id, outcome) => {
   const name = outcome === 'victory' ? 'DIA_Troublemakervictory' : 'DIA_Troublemakerdefeat';
   const extension = id === 'JonathanJohnson' ? 'wav' : 'mp3';
@@ -323,10 +333,13 @@ function roleImage(role) {
 }
 
 function paintHeroArt() {
-  const roles = ['fatherA', 'troublemakerA', 'troublemakerB'];
+  const families = state.families?.length ? state.families : FALLBACK_FAMILIES;
   document.querySelectorAll('.art-player').forEach((el, i) => {
-    const role = roles[i];
-    if (role) el.innerHTML = `<img src="${esc(roleSprite(role))}" alt="" />`;
+    const family = families[i % families.length];
+    if (!family) return;
+    el.dataset.family = family.id;
+    el.style.setProperty('--player-color', familyAccent(family.id));
+    el.innerHTML = `<img src="${esc(family.sprites.troublemaker)}" alt="" />`;
   });
 }
 
@@ -498,7 +511,7 @@ function renderLobby() {
   renderFamilyGrid();
 
   $('player-list').innerHTML = lobby.players.map((p) => `
-    <li>
+    <li style="--role-color:${esc(roleMeta(p.role).color)}">
       ${roleIcon(p.role)}
       <span class="who">${esc(p.name)}</span>
       ${p.id === lobby.hostId ? `<span class="host-badge">${state.lang === 'ca' ? 'AMFITRIÓ' : 'HOST'}</span>` : ''}

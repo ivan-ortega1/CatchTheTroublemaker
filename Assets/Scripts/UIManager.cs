@@ -230,10 +230,24 @@ namespace CatchTheTroublemaker
             return rt;
         }
 
+        /// <summary>Four family-coloured segments that crown every menu card.</summary>
+        private static void FamilyRibbon(RectTransform card, float width)
+        {
+            string[] ids = CTTCharacterCatalog.FallbackIds;
+            float segment = width / ids.Length;
+            for (int i = 0; i < ids.Length; i++)
+            {
+                CttUi.Icon(card, "FamilyRibbon_" + i, CTTConfig.FamilyColor(ids[i]),
+                    new Vector2(segment, 8f), new Vector2(0.5f, 1f),
+                    new Vector2(-width * 0.5f + segment * 0.5f + i * segment, -4f));
+            }
+        }
+
         private void BuildHome()
         {
             homePanel = Card("HomePanel");
             RectTransform card = CardInner(homePanel, 1040, 900);
+            FamilyRibbon(card, 1040);
             bool ca = game != null && game.Catalan;
 
             CttUi.Label(At(card, "Title", 1000, 84, 46), "Text", CTTConfig.Tr("title", ca), 58, CttUi.Accent);
@@ -250,7 +264,8 @@ namespace CatchTheTroublemaker
                     CTTCharacterCatalog.SpriteForRole(lastFamilies, role),
                     new Vector2(52, 62), new Vector2(0.5f, 0.5f), new Vector2(x, 14),
                     CTTConfig.ColorOf(role, game != null && game.HighContrast));
-                CttUi.LabelAt(legend, "Code_" + role, CTTConfig.ShortOf(role), 21, CttUi.Muted,
+                CttUi.LabelAt(legend, "Code_" + role, CTTConfig.ShortOf(role), 21,
+                    Color.Lerp(CTTConfig.ColorOf(role, game != null && game.HighContrast), Color.white, 0.32f),
                     new Vector2(0.5f, 0.5f), new Vector2(110, 26), new Vector2(x, -30));
             }
 
@@ -302,6 +317,7 @@ namespace CatchTheTroublemaker
 
             lobbyPanel = Card("LobbyPanel");
             RectTransform card = CardInner(lobbyPanel, 1120, 900);
+            FamilyRibbon(card, 1120);
             bool ca = game != null && game.Catalan;
 
             lobbyCodeCaption = CttUi.Label(At(card, "Title", 1000, 36, 32), "Text",
@@ -332,6 +348,9 @@ namespace CatchTheTroublemaker
                     () => RoleRequested?.Invoke(role),
                     new Vector2(0.5f, 1f), new Vector2(340, 92), new Vector2(x, -y), 20);
                 roleButtons[i] = button;
+                CttUi.Icon(button.transform, "RoleAccent",
+                    CTTConfig.ColorOf(role, game != null && game.HighContrast),
+                    new Vector2(6, 92), new Vector2(0f, 0.5f), new Vector2(3, 0));
                 var caption = button.GetComponentInChildren<Text>();
                 if (caption != null)
                 {
@@ -387,6 +406,8 @@ namespace CatchTheTroublemaker
                     new Vector2(0.5f, 1f), new Vector2(250, 110), new Vector2(x, -342), 18);
                 familyButtons.Add(button);
                 familyIds.Add(id);
+                CttUi.Icon(button.transform, "FamilyAccent", CTTConfig.FamilyColor(id),
+                    new Vector2(250, 6), new Vector2(0.5f, 1f), new Vector2(0, -3));
 
                 // Prefer the sprite loaded from the imported PNG in Resources (a copy
                 // of the source folder); the catalog field is a fallback for assets
@@ -403,7 +424,8 @@ namespace CatchTheTroublemaker
 
                 CttUi.LabelAt(button.transform, "Name", family.displayName, 17, Color.white,
                     new Vector2(0.5f, 0.5f), new Vector2(230, 24), new Vector2(0, -34));
-                familySlotLabels.Add(CttUi.LabelAt(button.transform, "Slot", "", 16, CttUi.Accent,
+                familySlotLabels.Add(CttUi.LabelAt(button.transform, "Slot", "", 16,
+                    CTTConfig.FamilyColor(id),
                     new Vector2(0.5f, 0.5f), new Vector2(40, 24), new Vector2(102, 38)));
             }
         }
@@ -417,7 +439,7 @@ namespace CatchTheTroublemaker
             RectTransform top = CttUi.Rect("TopBar", hudPanel);
             CttUi.Place(top, new Vector2(0.5f, 1f), new Vector2(1800, 120), new Vector2(0, -90));
             Image topBackground = top.gameObject.AddComponent<Image>();
-            topBackground.color = new Color(0.04f, 0.06f, 0.16f, 0.82f);
+            topBackground.color = new Color(0.09f, 0.06f, 0.15f, 0.84f);
             topBackground.raycastTarget = false;
 
             bool ca = game != null && game.Catalan;
@@ -472,7 +494,7 @@ namespace CatchTheTroublemaker
             RectTransform strip = CttUi.Rect("CharacterStrip", hudPanel);
             CttUi.Place(strip, new Vector2(0.5f, 0f), new Vector2(760, 100), new Vector2(0, 118));
             Image stripBackground = strip.gameObject.AddComponent<Image>();
-            stripBackground.color = new Color(0.04f, 0.06f, 0.16f, 0.8f);
+            stripBackground.color = new Color(0.09f, 0.06f, 0.15f, 0.82f);
             stripBackground.raycastTarget = false;
 
             for (int i = 0; i < CTTConfig.RoleOrder.Length; i++)
@@ -521,7 +543,7 @@ namespace CatchTheTroublemaker
         {
             RectTransform rt = CttUi.Rect(name, parent);
             CttUi.Place(rt, new Vector2(0.5f, 0.5f), new Vector2(130, 130), position);
-            rt.gameObject.AddComponent<Image>().color = new Color(0.16f, 0.22f, 0.44f, 0.9f);
+            rt.gameObject.AddComponent<Image>().color = new Color(0.19f, 0.12f, 0.3f, 0.92f);
             rt.gameObject.AddComponent<CttHoldButton>().Setup(pressed =>
             {
                 if (dx < 0) TouchX = pressed ? -1 : 0;
@@ -540,6 +562,7 @@ namespace CatchTheTroublemaker
         {
             resultPanel = Card("ResultPanel");
             RectTransform card = CardInner(resultPanel, 1080, 820);
+            FamilyRibbon(card, 1080);
             bool ca = game != null && game.Catalan;
 
             CttUi.Label(At(card, "Over", 1000, 50, 36), "Text", CTTConfig.Tr("gameOver", ca), 34, CttUi.Muted);
@@ -760,9 +783,12 @@ namespace CatchTheTroublemaker
                 // families are picked, the remaining cards are locked.
                 button.interactable = canEdit && (slot >= 0 || chosenCount < 2);
                 if (button.image != null)
+                {
+                    Color accent = CTTConfig.FamilyColor(familyIds[i]);
                     button.image.color = slot >= 0
-                        ? Color.Lerp(CttUi.Panel, CttUi.Accent, 0.35f)
+                        ? Color.Lerp(CttUi.Panel, accent, 0.38f)
                         : CttUi.Panel;
+                }
             }
         }
 

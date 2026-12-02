@@ -899,3 +899,48 @@ visibles; així no apareixen glifs buits a `uGUI`.
   sobresurten uns píxels dins del seu propi contenidor.
 - `git diff --check`: sense problemes d'espaiat. Cap *push*; només commits
   locals.
+
+## 23. Menú amb la paleta dels personatges
+
+> "Can you try and make the menu UI look more beautiful and have colors that fit
+> the characters inside it?"
+
+### Decisió
+
+La paleta del menú surt de l'art de les quatre famílies, no d'una combinació
+genèrica: verd de Caillou, porpra d'Emily, turquesa dels Johnson i taronja dels
+Bills, amb el groc assolellat i la crema com a colors compartits. Així el menú
+sembla part del repartiment i no un panell fosc aliè als sprites. Els colors de
+rol A/B es mantenen intactes perquè continuen identificant jugadors durant la
+partida; només els accents de menú, les targetes de família i els retrats
+canvien.
+
+### Canvis
+
+- Navegador: fons de lliçó amb degradats suaus i una trama de punts; barra
+  superior amb marca multicolor; targetes d'informació amb una franja i una
+  lluentor pròpies de cada família; panell de creació amb vora daurada; botons
+  principals daurats i secundaris porpra/turquesa.
+- Home: el tauler decoratiu ara mostra els quatre entremaliats reals dins
+  d'anells del color de la seva família; el rètol `50` es converteix en una
+  etiqueta daurada.
+- Lobby: el codi de sala sembla un tiquet; els jugadors porten una vora del
+  color del seu rol; les targetes de família tenen una franja i un fons del seu
+  accent; les targetes de rol també es voregen amb el color del personatge.
+- Unity: `CttUi` comparteix la mateixa paleta càlida; `CTTConfig.FamilyColor`
+  centralitza els quatre accents; Home, Lobby i Result porten una cinta de
+  quatre colors; les targetes de família i de rol tenen barres d'accent; els
+  codis del llegendari d'Home es tenyeixen amb el color del rol.
+- Mode d'alt contrast: els gradients del menú es desactiven i els panells tornen
+  a fons negre per conservar la llegibilitat.
+
+### Verificació
+
+- `npm test`: **38/38**.
+- Roslyn d'Unity 6: **0 errors**.
+- `node --check public/app.js` i `node --check server/index.js`: correctes.
+- Inspecció del DOM: els quatre accents de família es resolen a
+  `#7fc46a`, `#a06be0`, `#4fc3b0` i `#f2933f`; Home i Lobby no tenen
+  encavalcaments nous a 1000 px.
+- `git diff --check`: sense problemes d'espaiat. Cap *push*; només commits
+  locals.
