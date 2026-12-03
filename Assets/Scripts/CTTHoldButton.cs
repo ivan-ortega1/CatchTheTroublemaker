@@ -3,7 +3,7 @@ using UnityEngine.EventSystems;
 
 namespace CatchTheTroublemaker
 {
-    /// <summary>A button that reports held/released state (used by the touch D-pad).</summary>
+    /// <summary>A button that reports held/released state (used by the touch sprint button).</summary>
     public class CttHoldButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
     {
         private System.Action<bool> onChange;

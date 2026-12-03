@@ -6,8 +6,9 @@ using UnityEngine.UI;
 namespace CatchTheTroublemaker
 {
     /// <summary>
-    /// Builds and owns the uGUI overlay: home, waiting room, in-game HUD, touch pad
-    /// and result screen. It only raises commands; GameManager owns the session.
+    /// Builds and owns the uGUI overlay: home, waiting room, in-game HUD, touch
+    /// sprint/freeze buttons and result screen. It only raises commands; GameManager
+    /// owns the session.
     /// </summary>
     public class UIManager : MonoBehaviour
     {
@@ -38,8 +39,6 @@ namespace CatchTheTroublemaker
         /// <summary>True from grounding until ghost mode ends, including the pause.</summary>
         public bool Grounded { get; private set; }
 
-        public int TouchX { get; private set; }
-        public int TouchY { get; private set; }
         public bool TouchSprint { get; private set; }
         public bool TouchUse { get; private set; }
 
@@ -80,7 +79,7 @@ namespace CatchTheTroublemaker
         private Text hudTimer, hudScoreA, hudScoreB, hudSprint, hudFreeze, hudBoost, hudSlow, resultTitle, resultReason, resultStats;
         private Text spectatorHint;
         private float lastGhostIn;
-        private RectTransform touchPad, sprintButtonRect, freezeButtonRect;
+        private RectTransform sprintButtonRect, freezeButtonRect;
         private Text homeModeCaption, createLabel, p2pKindLabel;
         private Button createButton, p2pKindButton, joinButton, freezeButton;
         private InputField nameField, joinField;
@@ -128,7 +127,6 @@ namespace CatchTheTroublemaker
         {
             CttUi.SetFont(uiFont);
             if (canvas != null) Destroy(canvas.gameObject);
-            TouchX = TouchY = 0;
             TouchSprint = false;
 
             var canvasObject = new GameObject("UI Canvas", typeof(RectTransform), typeof(Canvas),
@@ -427,14 +425,14 @@ namespace CatchTheTroublemaker
                 new Vector2(1f, 1f), new Vector2(320, 50), new Vector2(-170, -340));
 
             CttUi.LabelAt(hudPanel, "Hint", CTTConfig.Tr("moveHint", ca), 20, CttUi.Muted,
-                new Vector2(0.5f, 0f), new Vector2(1300, 44), new Vector2(0, 444));
+                new Vector2(0.5f, 0f), new Vector2(1400, 40), new Vector2(0, 38));
 
             spectatorHint = CttUi.LabelAt(hudPanel, "SpectatorHint", "", 22, CttUi.Accent,
                 new Vector2(0.5f, 0f), new Vector2(1300, 50), new Vector2(0, 210));
             spectatorHint.gameObject.SetActive(false);
 
             BuildCharacterStrip();
-            BuildTouchPad();
+            BuildTouchControls();
         }
 
         /// <summary>A row of six character sprites showing every seat at a glance.</summary>
@@ -459,17 +457,8 @@ namespace CatchTheTroublemaker
             }
         }
 
-        private void BuildTouchPad()
+        private void BuildTouchControls()
         {
-            var pad = CttUi.Rect("TouchPad", hudPanel);
-            touchPad = pad;
-            CttUi.Place(pad, new Vector2(0f, 0f), new Vector2(420, 420), new Vector2(210, 210));
-
-            HoldAt(pad, "Up", new Vector2(0, 1), new Vector2(-140, 0), -1, 0);
-            HoldAt(pad, "Down", new Vector2(0, -1), new Vector2(-140, 0), 1, 0);
-            HoldAt(pad, "Left", new Vector2(-1, 0), new Vector2(-280, -140), 0, -1);
-            HoldAt(pad, "Right", new Vector2(1, 0), new Vector2(0, -140), 0, 1);
-
             RectTransform sprint = CttUi.Rect("SprintButton", hudPanel);
             sprintButtonRect = sprint;
             CttUi.Place(sprint, new Vector2(1f, 0f), new Vector2(260, 120), new Vector2(-180, 150));
@@ -485,26 +474,6 @@ namespace CatchTheTroublemaker
                 new Vector2(1f, 0f), new Vector2(260, 120), new Vector2(-180, 290), 28);
             freezeButton = freeze;
             freezeButtonRect = freeze.transform as RectTransform;
-        }
-
-        private void HoldAt(RectTransform parent, string name, Vector2 direction,
-            Vector2 position, int dx, int dy)
-        {
-            RectTransform rt = CttUi.Rect(name, parent);
-            CttUi.Place(rt, new Vector2(0.5f, 0.5f), new Vector2(130, 130), position);
-            rt.gameObject.AddComponent<Image>().color = new Color(0.19f, 0.12f, 0.3f, 0.92f);
-            rt.gameObject.AddComponent<CttHoldButton>().Setup(pressed =>
-            {
-                if (dx < 0) TouchX = pressed ? -1 : 0;
-                if (dx > 0) TouchX = pressed ? 1 : 0;
-                if (dy < 0) TouchY = pressed ? -1 : 0;
-                if (dy > 0) TouchY = pressed ? 1 : 0;
-            });
-            CttUi.Label(rt, "Arrow", new string(new[]
-            {
-                direction == Vector2.up ? '^' : direction == Vector2.down ? 'v' :
-                direction == Vector2.left ? '<' : '>'
-            }, 0, 1), 44, Color.white);
         }
 
         private void BuildResult()
@@ -605,14 +574,12 @@ namespace CatchTheTroublemaker
             if (pausePanel != null) pausePanel.gameObject.SetActive(false);
             if (target != GamePhase.Playing)
             {
-                TouchX = TouchY = 0;
                 TouchSprint = false;
                 TouchUse = false;
                 Spectating = false;
                 Grounded = false;
                 lastGhostIn = 0f;
                 if (spectatorHint != null) spectatorHint.gameObject.SetActive(false);
-                if (touchPad != null) touchPad.gameObject.SetActive(true);
                 if (sprintButtonRect != null) sprintButtonRect.gameObject.SetActive(true);
                 if (freezeButtonRect != null) freezeButtonRect.gameObject.SetActive(true);
             }
@@ -627,7 +594,6 @@ namespace CatchTheTroublemaker
             pausePanel.gameObject.SetActive(visible);
             if (visible)
             {
-                TouchX = TouchY = 0;
                 TouchSprint = false;
             }
         }
@@ -744,7 +710,6 @@ namespace CatchTheTroublemaker
             Grounded = spectating || ghostInSeconds > 0f;
             lastGhostIn = ghostInSeconds;
             // Controls go away as soon as the player dies, not only when the camera flips.
-            if (touchPad != null) touchPad.gameObject.SetActive(!Grounded);
             if (sprintButtonRect != null) sprintButtonRect.gameObject.SetActive(!Grounded);
             if (freezeButtonRect != null) freezeButtonRect.gameObject.SetActive(!Grounded);
             if (freezeButton != null) freezeButton.interactable = false;
@@ -760,7 +725,7 @@ namespace CatchTheTroublemaker
                     spectatorHint.text = string.Format(
                         CTTConfig.Tr("ghostIn", ca), ghostInSeconds.ToString("0.0"));
             }
-            if (Grounded) { TouchX = TouchY = 0; TouchSprint = false; }
+            if (Grounded) TouchSprint = false;
             RememberFamilies(snapshot.lobby);
             string[] families = snapshot.lobby != null && snapshot.lobby.families != null
                 ? snapshot.lobby.families : lastFamilies;

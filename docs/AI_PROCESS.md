@@ -1021,3 +1021,32 @@ perquè títol, motiu i classificació no es toquin.
 - Roslyn d'Unity 6: **0 errors**.
 - `npm test`: **38/38**.
 - `git diff --check`: net; commit local sense *push*.
+
+## 26. Tutorial de controls a baix i fora el D-pad tàctil
+
+> "When playing a match, can you please put the controls tutorial on the bottom of
+> the screen again and remove the touch pad arrow controls on the bottom left side
+> edge of the screen to move the character please?"
+
+### Decisió
+
+Durant la partida, el tutorial de teclat torna a la vora inferior de la pantalla.
+El *D-pad* tàctil de l'esquerra s'elimina perquè ja no cal: el moviment és només
+amb teclat i la zona queda lliure per al text. Els botons tàctils de SPRINT i
+FREEZE es conserven a la dreta.
+
+### Canvis
+
+- El rètol `moveHint` passa de `y = 444` a `y = 38` (anchor inferior, 1400 × 40),
+  per sota de la fila de personatges i sense tocar els botons de la dreta.
+- S'elimina `BuildTouchPad()`, `HoldAt()`, el camp `touchPad` i les propietats
+  `TouchX` / `TouchY`; `PlayerController` només llegeix teclat i el SPRINT tàctil.
+- El text CA/EN ja no diu «(or use the pad below)» / «(o el pad de sota)».
+- README i el README del client Unity actualitzen la taula de controls i els
+  scripts; el SPRINT/FREEZE tàctil continua documentat.
+
+### Verificació
+
+- Roslyn d'Unity 6: **0 errors**.
+- `npm test`: **38/38**.
+- `git diff --check`: net; commit local sense *push*.

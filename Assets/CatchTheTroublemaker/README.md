@@ -38,9 +38,9 @@ The Node server and browser client remain available for server-based play; see
 | File | Responsibility |
 | --- | --- |
 | `GameManager.cs` | **Central scene controller**: session state machine (Home → Lobby → Playing → Result), commands, preferences |
-| `UIManager.cs` | uGUI overlay: home, waiting room, HUD, touch pad, result screen |
+| `UIManager.cs` | uGUI overlay: home, waiting room, HUD, touch sprint/freeze, result screen |
 | `BoardRenderer.cs` | World-space 2D map, coins and player sprites; camera follow or free spectator camera |
-| `PlayerController.cs` | Input System keyboard and touch intent |
+| `PlayerController.cs` | Input System keyboard intent and touch sprint |
 | `P2PGame.cs` | Solo/multi sessions, room codes, role agreement, 2-player minimum, 20 Hz lockstep, local result |
 | `P2PTransport.cs` | UDP LAN discovery + direct TCP mesh for multiplayer rooms |
 | `P2PEngine.cs` | Deterministic C# rules engine (solo bots and multiplayer lockstep) |
@@ -48,7 +48,7 @@ The Node server and browser client remain available for server-based play; see
 | `CTTConfig.cs` | Role metadata, colours and CA/EN strings |
 | `CTTDraw.cs` | Procedural textures: map, coins and the square character fallback marker |
 | `CTTUI.cs` | uGUI factory: panels, labels, buttons, fields and sprite/colour fallback icons |
-| `CTTHoldButton.cs` | Held-button behaviour for the touch D-pad and sprint |
+| `CTTHoldButton.cs` | Held-button behaviour for the touch sprint button |
 | `Assets/Editor/CTTSceneSetup.cs` | Editor menu command that builds/wires the scene objects |
 
 The runtime scripts live in `Assets/Scripts/`; this folder keeps the client notes.
@@ -65,7 +65,7 @@ The runtime scripts live in `Assets/Scripts/`; this folder keeps the client note
   who loses all lives keeps their seat; input stops immediately and, after a 2.5 s HUD
   countdown, a free ghost camera takes over (WASD/arrows, drag/pinch, wheel/zoom keys,
   `R`/`Home` to reset). The ghost is bounded only by the outer map wall — inner walls
-  are ignored — and the HUD touch pad is hidden with a CA/EN spectator banner.
+  are ignored — and the HUD touch buttons are hidden with a CA/EN spectator banner.
 - **Escape menu (desktop):** `Esc` quits from the menus and freezes the P2P match
   during play, opening a localized pause overlay (Resume / Restart match / Exit to
   menu / Exit to desktop). `Esc` again resumes. Every peer freezes at the same

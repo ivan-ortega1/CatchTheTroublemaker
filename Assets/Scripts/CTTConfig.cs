@@ -140,7 +140,7 @@ namespace CatchTheTroublemaker
             { "timeLeft", new[] { "TIME LEFT", "TEMPS RESTANT" } },
             { "sprint", new[] { "SPRINT", "ESPRINT" } },
             { "ready", new[] { "READY", "A PUNT" } },
-            { "moveHint", new[] { "WASD / Arrows: move    Space: sprint    F: freeze ray    (or use the pad below)", "WASD / Fletxes: moure't    Espai: esprint    F: raig congelador    (o el pad de sota)" } },
+            { "moveHint", new[] { "WASD / Arrows: move    Space: sprint    F: freeze ray", "WASD / Fletxes: moure't    Espai: esprint    F: raig congelador" } },
             { "freeze", new[] { "FREEZE", "CONGELA" } },
             { "freezeReady", new[] { "FREEZE RAY READY", "RAIG CONGELADOR A PUNT" } },
             { "freezeHeld", new[] { "FREEZE RAY - press F", "RAIG CONGELADOR - prem F" } },

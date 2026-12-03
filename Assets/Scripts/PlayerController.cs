@@ -5,7 +5,7 @@ namespace CatchTheTroublemaker
 {
     /// <summary>
     /// Reads the local player's intent from the new Input System keyboard and the
-    /// on-screen touch pad. It never moves the character: intent is sent to the
+    /// on-screen touch sprint button. It never moves the character: intent is sent to the
     /// local lockstep simulation, which owns positions and collisions.
     /// </summary>
     public class PlayerController : MonoBehaviour
@@ -47,8 +47,8 @@ namespace CatchTheTroublemaker
         /// <summary>Returns (dx, dy, sprint) where dx/dy are -1, 0 or 1.</summary>
         public Vector3 ReadIntent()
         {
-            int dx = ui != null ? ui.TouchX : 0;
-            int dy = ui != null ? ui.TouchY : 0;
+            int dx = 0;
+            int dy = 0;
             bool sprint = ui != null && ui.TouchSprint;
 
             Keyboard keyboard = Keyboard.current;

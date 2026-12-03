@@ -103,7 +103,7 @@ Open `http://localhost:3000` (or `http://<server-ip>:3000`).
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
-| Move | `WASD` or arrow keys | D-pad |
+| Move | `WASD` or arrow keys | — |
 | Sprint | `Space` or `Shift` | SPRINT button |
 | Change language | top-right `CA / EN` | same |
 | High contrast | top-right `High contrast` | same |
