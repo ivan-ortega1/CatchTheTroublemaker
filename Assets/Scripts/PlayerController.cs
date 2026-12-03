@@ -5,15 +5,11 @@ namespace CatchTheTroublemaker
 {
     /// <summary>
     /// Reads the local player's intent from the new Input System keyboard and the
-    /// on-screen touch pad. It never moves the character: intent is POSTed to the
-    /// server, which remains authoritative for positions and collisions.
+    /// on-screen touch pad. It never moves the character: intent is sent to the
+    /// local lockstep simulation, which owns positions and collisions.
     /// </summary>
     public class PlayerController : MonoBehaviour
     {
-        [Tooltip("How often the input intent is sent to the server, in seconds.")]
-        [Range(0.05f, 0.5f)]
-        public float SendInterval = 0.1f;
-
         private UIManager ui;
         private bool pendingUse;
         private bool useHeld;

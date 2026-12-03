@@ -5,31 +5,35 @@ A hyper-casual **multiplayer** game for 2–6 players on different machines. Two
 Two clients are available:
 
 - **Unity Universal 2D client** — the project in this folder (`Assets/CatchTheTroublemaker`).
-  It supports an authoritative Node backend **and a hostless P2P mode** with two
-  session kinds: **Solo** (you pick a character and play with five bots, no network
-  needed) and **Multiplayer** (2–6 players on the same LAN sharing a 5-letter code,
-  no server, no host, no winner endpoint; empty seats are bots).
+  It is **P2P only**, with two session kinds: **Solo** (you pick a character and play
+  with five bots, no network needed) and **Multiplayer** (2–6 players on the same LAN
+  sharing a 5-letter code, no server, no host, no winner endpoint; empty seats are bots).
+  There is no server URL, LAN-server discovery or connection test in the Unity client.
 - **Browser client** — a dependency-free HTML5 fallback in `public/` (server mode only).
 
-The server has **no npm dependencies** and no build step. See [docs/P2P.md](docs/P2P.md)
-for peer-to-peer play.
+The server has **no npm dependencies** and no build step; it remains for browser play.
+See [docs/P2P.md](docs/P2P.md) for Unity peer-to-peer play.
 
 ---
 
 ## Quick start
 
+### Play in Unity (P2P only, no server needed)
+
+1. Open this folder in Unity 6000.6.9f1 (the Universal 2D template).
+2. Open `Assets/Scenes/SampleScene.unity` and press **Play**. The scene already contains a **`GameManager`** object with `UI`, `World` and `Input` children, an orthographic follow camera and an `EventSystem` — it is a conventional Unity scene, not a runtime bootstrap. (Use **Tools > Catch the Troublemaker > Setup Scene** to recreate that wiring.)
+3. Use **P2P: SOLO / P2P: MULTI** on the Home screen. Solo goes straight to the lobby; Multi creates or joins a room with a 5-letter code. Peers on the same LAN find each other automatically (UDP 3002) and connect directly over TCP.
+4. Pick two families and your role, then press **START**. Every peer runs the same deterministic simulation and computes the same winner locally.
+
+If you upgraded from an older build, run **Tools > Catch the Troublemaker > Clear Legacy Connection Settings** once to remove the saved server URL and room session.
+
+### Play in a browser (Node server)
+
 ```bash
 node server/index.js
 ```
 
-Requires Node.js ≥ 18 (tested on Node 24). Optional: `PORT=4000 node server/index.js`. For a quick demo match, `GAME_DURATION_MS=15000 node server/index.js`.
-
-### Play in Unity
-
-1. Open this folder in Unity 6000.6.9f1 (the Universal 2D template).
-2. Open `Assets/Scenes/SampleScene.unity` and press **Play**. The scene already contains a **`GameManager`** object with `Network`, `UI`, `World` and `Input` children, an orthographic follow camera and an `EventSystem` — it is a conventional Unity scene, not a runtime bootstrap. (Use **Tools > Catch the Troublemaker > Setup Scene** to recreate that wiring.)
-3. The home screen has a **Server URL** field (default `http://localhost:3000`) and a **TEST** button. `localhost` only works when the server runs on that same device; use the host's LAN IP (e.g. `http://192.168.1.20:3000`) on the same Wi-Fi. On **mobile data or another network**, publish port 3000 through a tunnel/cloud host and use that public URL instead — a LAN IP cannot be reached from mobile data.
-4. Other machines on the same network find the server automatically (UDP LAN discovery) — the Home screen also has a **FIND LAN** button. Create a room or join with the 5-letter code, pick a role, and let the host start. The server prints the shareable LAN URL when it starts. See [docs/NETWORKING.md](docs/NETWORKING.md) for same-Wi-Fi, mobile-data and public tunnel setup.
+Requires Node.js ≥ 18 (tested on Node 24). Optional: `PORT=4000 node server/index.js`. For a quick demo match, `GAME_DURATION_MS=15000 node server/index.js`. The server is only needed for the browser client; Unity does not connect to it. See [docs/NETWORKING.md](docs/NETWORKING.md) for same-Wi-Fi, mobile-data and public tunnel setup.
 
 The map and coins are generated procedurally; the imported artwork is the four family
 portrait sets. Once the host picks two families, every character icon uses those
@@ -67,10 +71,9 @@ In Unity run **Tools > Catch the Troublemaker > Rebuild Dialogue Catalog** once 
 the eight clips (`.mp3` and `.wav`) into `Assets/Resources/CTTAudio/`; the browser reads
 them from `/dialogue/...` and offers a replay button in case autoplay is blocked.
 
-### Play peer-to-peer (no server)
+### Play peer-to-peer (the only Unity mode)
 
-Press **MODE: ONLINE** on the Home screen until it reads **MODE: P2P**, then use the
-new **P2P: SOLO / P2P: MULTI** button:
+Use the **P2P: SOLO / P2P: MULTI** button on the Home screen:
 
 - **Solo:** the button changes to **PLAY SOLO** and the join field disappears. Press
   it, pick the two families and your character in the lobby, then press **START**;
@@ -105,7 +108,7 @@ Open `http://localhost:3000` (or `http://<server-ip>:3000`).
 | High contrast | top-right `High contrast` | same |
 | Text size (browser only) | `A−` / `A+` | same |
 
-Both clients enforce the same rule: only your own parents can catch you. The Unity client has a LAN server field so it can play against browser players on other machines.
+Both clients enforce the same rule: only your own parents can catch you. Unity P2P peers do not join browser server rooms.
 
 ---
 
@@ -116,13 +119,13 @@ Both clients enforce the same rule: only your own parents can catch you. The Uni
 | **Troublemakers** | Any troublemaker reaches **50 coins**. |
 | **Parents** | Both troublemakers are grounded (3 catches each) **or** the 6-minute timer expires. |
 
-**The key asymmetry:** father A and mother A can catch **only** troublemaker A. Father B and mother B can catch only troublemaker B. A wrong-family tag does nothing — this is enforced on the server, not in the client.
+**The key asymmetry:** father A and mother A can catch **only** troublemaker A. Father B and mother B can catch only troublemaker B. A wrong-family tag does nothing — it is enforced by the authoritative Node server for browser play and by the identical deterministic engine on every Unity peer.
 
 When a child is caught they lose **all** their coins, are sent home for 3 seconds and cannot be caught again for 1.5 seconds. Parents may also **confiscate** coins by walking over them (900 ms cooldown per parent).
 
 If a **human troublemaker** uses all three lives they are grounded but stay in the room with their seat, presence and result intact. Gameplay input stops at once and the touch controls are hidden; after a **2.5 second pause** (with a countdown in the HUD), a free **ghost camera** takes over (drag or WASD/arrows to pan, wheel/+/− to zoom, reset via the banner button). The ghost view is clamped only by the map's **outer wall** — inner walls do not block it. In Unity, touch drag and pinch zoom work too, and `R`/`Home` reset the view. The match continues until the other troublemaker is grounded, reaches 50 coins, or time runs out.
 
-In the **Unity desktop client**, `Esc` quits from the menus. During a match it pauses the authoritative match for everyone and opens a pause menu with **Resume**, **Restart match**, **Exit to menu**, and **Exit to desktop**; `Esc` again resumes. The engine clock, movement, coins, catches and bots all freeze, then continue exactly where they stopped. Server mode uses `POST /pause` and `POST /resume`; P2P freezes every peer at the same lockstep tick. Browser players see the frozen snapshot but cannot trigger the menu.
+In the **Unity desktop client**, `Esc` quits from the menus. During a match it freezes the P2P match for everyone and opens a pause menu with **Resume**, **Restart match**, **Exit to menu**, and **Exit to desktop**; `Esc` again resumes. The engine clock, movement, coins, catches and bots all freeze on every peer at the same lockstep tick, then continue exactly where they stopped. Browser play freezes its authoritative server match via `POST /pause` and `POST /resume`.
 
 ### How the difficulty is balanced
 
@@ -146,22 +149,25 @@ All values live in [`server/config.js`](server/config.js) so they can be tuned i
 ## Architecture
 
 ```
- Unity player ─┐                ┌── HTTP REST ── create / join / role / start / input / result
- Browser player┼── async ──────▶│  Node.js server (server/index.js)
- Unity player ─┘                │   • rooms & host control
-                               │   • authoritative 20 Hz simulation loop
-                               │   • SSE broadcaster (15 Hz snapshots)
-                               └──▶ Match engine (server/engine.js)
-                                      • seeded random map + BFS pathfinding (bots)
-                                      • collision, coins, catch rule, win detection
-                                      • pure module → unit-testable
+Unity P2P (no server)
+  Unity peer A --+
+  Unity peer B --+-- UDP LAN discovery (3002) -- direct TCP mesh (20 Hz input)
+  Unity peer C --+        +-- P2PEngine runs locally on every peer
+                              - seeded map, BFS bots, coins, catches, win
+                              - identical inputs => identical result
+
+Browser (authoritative server)
+  Browser client -- HTTP REST / SSE --> Node.js server (server/index.js)
+                                        +-- Match engine (server/engine.js)
+                                              - seeded map + BFS pathfinding (bots)
+                                              - collision, coins, catch rule, winner
 ```
 
-- **Unity client structure:** `GameManager` owns the Home → Lobby → Playing → Result state machine. `NetworkManager` handles REST/SSE/polling, `UIManager` the uGUI overlay, `BoardRenderer` the **world-space 2D** sprites and follow camera, and `PlayerController` the Input System intent. Menu, lobby and game screens all use the selected family portraits; only intent is sent, positions never are.
-- **Client → server:** small `POST /api/rooms/:code/input` messages carrying only `{dx, dy, sprint}`.
-- **Server → client:** Server-Sent Events stream `hello`, `lobby`, `start`, `state` and `result`. Browsers use `EventSource`; Unity parses the same stream with a custom `DownloadHandlerScript`. Both also poll `/state` as a fallback.
-- **Authority:** neither client decides coins, catches or the winner. Both only draw snapshots.
-- **Mixed matches:** a Unity player can play against a browser player — they are just HTTP clients of the same room.
+- **Unity client structure:** `GameManager` owns the Home → Lobby → Playing → Result state machine. `P2PGame` handles room codes, role/family agreement and lockstep input; `P2PTransport` discovers peers and sends only intent; `P2PEngine` reproduces the rules locally. `UIManager`, `BoardRenderer` and `PlayerController` keep their uGUI, world-space 2D sprites/follow camera and Input System intent roles.
+- **Unity → peer:** compact TCP messages carrying input intents, not positions. Solo uses the same engine with five local bots and no transport.
+- **Browser → server:** small `POST /api/rooms/:code/input` messages carrying only `{dx, dy, sprint}`; Server-Sent Events stream `hello`, `lobby`, `start`, `state` and `result` back, with `/state` polling as a fallback.
+- **Authority:** Unity peers each compute coins, catches and the winner from the same deterministic engine. The browser client draws snapshots from the Node server and does not decide rules.
+- **No mixed matches:** Unity P2P rooms and browser server rooms are separate connection methods.
 
 ### Files
 
@@ -170,7 +176,7 @@ All values live in [`server/config.js`](server/config.js) so they can be tuned i
 | `server/index.js` | HTTP routes, SSE, room lifecycle, match persistence |
 | `server/engine.js` | Deterministic map generation, movement, rules, bots, snapshots |
 | `server/config.js` | All balance constants and role metadata |
-| `Assets/Scripts/*.cs` | Unity 2D client: scene `GameManager` + network/UI/world/input managers, HTTP/SSE transport, LAN discovery, hostless P2P transport/engine/lockstep, JSON DTOs, procedural art, result dialogue and uGUI screens |
+| `Assets/Scripts/*.cs` | Unity 2D client (P2P only): scene `GameManager` + P2P/UI/world/input managers, hostless P2P transport/engine/lockstep, JSON DTOs, procedural art, result dialogue and uGUI screens |
 | `Assets/CatchTheTroublemaker/Editor/CTTSceneSetup.cs` | Editor command that builds/wires the `GameManager` scene hierarchy |
 | `Assets/Editor/CTTDialogueCatalogBuilder.cs` | Editor command that copies the eight dialogue clips into `Resources/CTTAudio` for runtime builds |
 | `public/index.html` | Four screens: home, lobby, game, result |
@@ -227,7 +233,7 @@ Example result:
 ## Verification
 
 ```bash
-npm test          # 18 tests: engine rules + HTTP API + no-SSE presence + grounded-spectator snapshot
+npm test          # 38 tests: engine rules + HTTP API + no-SSE presence + grounded-spectator snapshot
 ```
 
 A browser smoke test was also performed: a room was created, a role chosen, the match started, the SSE stream delivered state, a coin was collected and a valid catch fired (see `docs/AI_PROCESS.md`). Dialogue was checked in-browser too: all eight clips return 200 with an audio MIME type and decode, a timeout match played `ClassicCaillou/DIA_Troublemakerdefeat.mp3`, and a coin-goal match played `JonathanJohnson/DIA_Troublemakervictory.wav` — both with a clean console.
@@ -236,12 +242,12 @@ A browser smoke test was also performed: a room was created, a role chosen, the 
 
 | Requirement | Implementation |
 | --- | --- |
-| More than one player, each on their own machine | Unity and browser clients around one Node server |
+| More than one player, each on their own machine | Unity P2P peers on a LAN; browser clients around one Node server |
 | Lobby / master | Waiting room + host-only start/restart |
 | Random board with spawn points | Seeded map generation, four corner spawns, BFS connectivity |
 | Shared goal | 50 coins, 132 on the map with respawn |
-| Asynchronous communication | Server-Sent Events + input POSTs, polling fallback |
-| Endpoint returning the winner | `GET /api/rooms/:code/result` |
+| Asynchronous communication | Unity P2P TCP input mesh + lockstep; browser SSE + input POSTs, polling fallback |
+| Endpoint returning the winner | Browser: `GET /api/rooms/:code/result`; Unity: each peer computes the identical winner locally |
 | Aesthetics / usability / accessibility | Procedural uGUI + canvas UI, CA/EN, keyboard + touch, ARIA live toasts (browser), high contrast, text sizing (browser), selected-family character sprites in both clients (colour/shape fallbacks), reduced motion (browser) |
 | Developed with AI agents and documented | This repository + `docs/AI_PROCESS.md` + `docs/PRESENTATION.md` |
 | Git | Repository initialised; commits at each milestone |

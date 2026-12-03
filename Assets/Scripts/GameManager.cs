@@ -8,9 +8,9 @@ namespace CatchTheTroublemaker
     public enum GamePhase { Home, Lobby, Playing, Result }
 
     /// <summary>
-    /// Central scene controller. It owns the match session and coordinates the
-    /// network, UI, world and input managers. The Node server still decides every
-    /// rule (coins, catches, timer, winner); this class only drives the client.
+    /// Central scene controller. It owns the hostless match session and coordinates
+    /// the P2P, UI, world and input managers. Every peer runs the same deterministic
+    /// rules locally, so no server decides the winner.
     /// Add it to a GameObject in the scene — no runtime bootstrap is involved.
     /// </summary>
     public class GameManager : MonoBehaviour
@@ -18,14 +18,11 @@ namespace CatchTheTroublemaker
         public static GameManager Instance { get; private set; }
 
         [Header("Scene managers (wired in the Inspector)")]
-        public NetworkManager network;
         public UIManager ui;
         public BoardRenderer board;
         public PlayerController playerInput;
         public CTTCharacterCatalog characterCatalog;
 
-        private const string CodeKey = "ctt_code";
-        private const string IdKey = "ctt_playerId";
         private const string LangKey = "ctt_catalan";
         private const string ContrastKey = "ctt_contrast";
 
@@ -53,15 +50,11 @@ namespace CatchTheTroublemaker
         // only takes over after this pause (same value in both clients).
         private const float GhostDelaySeconds = 2.5f;
 
-        private CttLanDiscovery discovery;
         private P2PGame p2p;
-        private float nextInputAt;
         private string lastDialogueKey;
         private bool localGrounded;
         private float ghostAt;
         private bool paused;
-        private bool pauseRequestPending;
-        private bool pendingUse;
         private Action afterResume;
         // Snapshots can be replayed after a reconnect; never play a one-shot twice.
         private readonly HashSet<string> playedEvents = new HashSet<string>();
@@ -77,7 +70,6 @@ namespace CatchTheTroublemaker
 
             // The scene builder wires these. Manual setups may place managers as
             // siblings instead of children, so search the whole scene as a fallback.
-            if (network == null) network = FindFirstObjectByType<NetworkManager>(FindObjectsInactive.Include);
             if (ui == null) ui = FindFirstObjectByType<UIManager>(FindObjectsInactive.Include);
             if (board == null) board = FindFirstObjectByType<BoardRenderer>(FindObjectsInactive.Include);
             if (playerInput == null) playerInput = FindFirstObjectByType<PlayerController>(FindObjectsInactive.Include);
@@ -109,10 +101,10 @@ namespace CatchTheTroublemaker
             if (sfx == null) sfx = gameObject.AddComponent<CttSfx>();
             sfx.Configure(hoverClip, pressClip, coinClip, freezeClips, mealClip);
 
-            if (network == null || ui == null || board == null || playerInput == null)
+            if (ui == null || board == null || playerInput == null)
             {
                 Debug.LogError("[CTT] GameManager is missing one or more manager references " +
-                               "(network, ui, board, playerInput). Check the scene Inspector.");
+                               "(ui, board, playerInput). Check the scene Inspector.");
                 enabled = false;
                 return;
             }
@@ -120,11 +112,6 @@ namespace CatchTheTroublemaker
             Catalan = PlayerPrefs.GetInt(LangKey, 0) == 1;
             HighContrast = PlayerPrefs.GetInt(ContrastKey, 0) == 1;
             if (characterCatalog == null) characterCatalog = CTTCharacterCatalog.Current;
-
-            network.LobbyReceived += OnLobbyReceived;
-            network.StateReceived += OnStateReceived;
-            network.ResultReceived += OnResultReceived;
-            network.ErrorReceived += error => ui.Toast(error);
 
             ui.CreateRequested += CreateRoom;
             ui.JoinRequested += JoinRoom;
@@ -135,19 +122,13 @@ namespace CatchTheTroublemaker
             ui.LeaveRequested += LeaveRoom;
             ui.LanguageToggled += ToggleLanguage;
             ui.ContrastToggled += ToggleContrast;
-            ui.ConnectionTestRequested += TestConnection;
-            ui.DiscoveryRequested += () => FindLanServer(false);
-            ui.P2pModeToggled += ToggleP2pMode;
             ui.P2pKindToggled += ToggleP2pKind;
             ui.PauseResumeRequested += ResumeFromPause;
             ui.PauseRestartRequested += RestartFromPause;
             ui.PauseMenuRequested += ExitToMenuFromPause;
             ui.PauseQuitRequested += ExitDesktopFromPause;
 
-            discovery = GetComponent<CttLanDiscovery>();
-            if (discovery == null) discovery = gameObject.AddComponent<CttLanDiscovery>();
-
-            // Hostless mode runs the exact same engine locally on every peer.
+            // Every match runs the same hostless engine locally on each peer.
             p2p = GetComponent<P2PGame>();
             if (p2p == null) p2p = gameObject.AddComponent<P2PGame>();
             p2p.LobbyChanged += OnP2pLobby;
@@ -164,27 +145,10 @@ namespace CatchTheTroublemaker
         {
             SetPhase(GamePhase.Home);
             board.Clear();
-
-            // A second machine usually still has the default localhost URL, which
-            // points at itself. If that URL is not reachable, find the host on the LAN.
-            string savedUrl = CTTApi.ServerUrl;
-            if (savedUrl.Contains("localhost") || savedUrl.Contains("127.0.0.1"))
-                network.TestConnection(_ => { }, _ => FindLanServer(true));
-
-            string savedCode = PlayerPrefs.GetString(CodeKey, "");
-            string savedId = PlayerPrefs.GetString(IdKey, "");
-            if (savedCode.Length == 5 && !string.IsNullOrEmpty(savedId))
-            {
-                RoomCode = savedCode;
-                PlayerId = savedId;
-                ui.Toast(CTTConfig.Tr("reconnecting", Catalan));
-                JoinRoomInternal(savedId, true);
-            }
         }
 
         private void OnDestroy()
         {
-            if (network != null) network.Stop();
             if (Instance == this) Instance = null;
         }
 
@@ -204,8 +168,7 @@ namespace CatchTheTroublemaker
                 // P2P broadcasts local input every frame, so keep it neutral while
                 // the menu is up instead of repeating the last held direction.
                 playerInput?.ClearUse();
-                pendingUse = false;
-                if (ui.P2pMode && p2p != null && p2p.IsActive)
+                if (p2p != null && p2p.IsActive)
                 {
                     p2p.SetLocalInput(0, 0, false);
                     p2p.ClearLocalUse();
@@ -215,14 +178,12 @@ namespace CatchTheTroublemaker
             if (Phase != GamePhase.Playing || playerInput == null) return;
 
             // A grounded troublemaker stops driving a character at once, even during
-            // the pause before the ghost camera appears. In P2P the local input is
-            // broadcast every tick, so explicitly neutralise it (otherwise the last
-            // held direction would keep being sent after grounding).
+            // the pause before the ghost camera appears. Local input is broadcast
+            // every tick, so explicitly neutralise it after grounding.
             if (IsLocalGrounded(State))
             {
                 playerInput.ClearUse();
-                pendingUse = false;
-                if (ui.P2pMode && p2p != null && p2p.IsActive)
+                if (p2p != null && p2p.IsActive)
                 {
                     p2p.SetLocalInput(0, 0, false);
                     p2p.ClearLocalUse();
@@ -230,29 +191,14 @@ namespace CatchTheTroublemaker
                 return;
             }
 
-            // In P2P mode every peer feeds its own input straight into the local
-            // lockstep simulation; no HTTP request is involved.
-            if (ui.P2pMode)
+            // Every peer feeds its own input straight into the local lockstep
+            // simulation; no HTTP request is involved.
+            if (p2p != null && p2p.IsActive)
             {
-                if (p2p != null && p2p.IsActive)
-                {
-                    Vector3 localIntent = playerInput.ReadIntent();
-                    bool use = playerInput.ConsumeUse();
-                    p2p.SetLocalInput((int)localIntent.x, (int)localIntent.y, localIntent.z > 0.5f, use);
-                }
-                return;
+                Vector3 localIntent = playerInput.ReadIntent();
+                bool use = playerInput.ConsumeUse();
+                p2p.SetLocalInput((int)localIntent.x, (int)localIntent.y, localIntent.z > 0.5f, use);
             }
-
-            // Authoritative mode only POSTs on an interval; keep a quick tap until
-            // the next request instead of dropping it between two sends.
-            pendingUse |= playerInput.ConsumeUse();
-            if (network == null || Time.unscaledTime < nextInputAt) return;
-
-            nextInputAt = Time.unscaledTime + playerInput.SendInterval;
-            Vector3 intent = playerInput.ReadIntent();
-            network.SendInput(RoomCode, PlayerId, (int)intent.x, (int)intent.y,
-                intent.z > 0.5f, pendingUse);
-            pendingUse = false;
         }
 
         /* ----------------------------- phase ----------------------------- */
@@ -260,12 +206,10 @@ namespace CatchTheTroublemaker
         private void SetPhase(GamePhase phase)
         {
             Phase = phase;
-            pauseRequestPending = false;
             afterResume = null;
             playedEvents.Clear();
             SetPaused(false, false);
             playerInput?.ClearUse();
-            pendingUse = false;
             if (p2p != null && p2p.IsActive) p2p.ClearLocalUse();
             localGrounded = false;
             ghostAt = 0f;
@@ -304,23 +248,12 @@ namespace CatchTheTroublemaker
 
         private void EnterGame()
         {
-            if (ui.P2pMode && p2p != null && p2p.IsActive)
-            {
-                RoomCode = p2p.RoomCode;
-                PlayerId = p2p.PlayerId;
-                SetPhase(GamePhase.Playing);
-                board.SetSpectator(false);
-                board.SetFollowTarget(PlayerId);
-                nextInputAt = 0f;
-                return;
-            }
-
-            network.SetRoom(RoomCode, PlayerId);
+            if (p2p == null || !p2p.IsActive) return;
+            RoomCode = p2p.RoomCode;
+            PlayerId = p2p.PlayerId;
             SetPhase(GamePhase.Playing);
             board.SetSpectator(false);
             board.SetFollowTarget(PlayerId);
-            nextInputAt = 0f;
-            network.RefreshState();
         }
 
         /* ----------------------------- commands ----------------------------- */
@@ -331,105 +264,42 @@ namespace CatchTheTroublemaker
             PlayerPrefs.SetString(CTTConfig.NamePrefKey, name);
             PlayerPrefs.Save();
 
-            if (ui.P2pMode)
-            {
-                SetPhase(GamePhase.Lobby);
-                if (ui.P2pSolo) p2p.CreateSolo(name);
-                else p2p.Create(name);
-                RoomCode = p2p.RoomCode;
-                PlayerId = p2p.PlayerId;
-                return;
-            }
-
-            network.CreateRoom(name, response =>
-            {
-                RoomCode = response.code;
-                PlayerId = response.playerId;
-                ApplyLobby(response.lobby);
-                SaveSession();
-                network.SetRoom(RoomCode, PlayerId);
-                SetPhase(GamePhase.Lobby);
-                ui.RenderLobby(Lobby, PlayerId);
-            }, Fail);
+            SetPhase(GamePhase.Lobby);
+            if (ui.P2pSolo) p2p.CreateSolo(name);
+            else p2p.Create(name);
+            RoomCode = p2p.RoomCode;
+            PlayerId = p2p.PlayerId;
         }
 
-        private void JoinRoom(string roomCode) => JoinRoomInternal(roomCode, false);
+        private void JoinRoom(string roomCode) => JoinRoomInternal(roomCode);
 
-        private void JoinRoomInternal(string roomCode, bool reconnect)
+        private void JoinRoomInternal(string roomCode)
         {
             string code = (roomCode ?? "").Trim().ToUpperInvariant();
             if (code.Length != 5)
             {
-                if (!reconnect) ui.Toast(CTTConfig.Tr("invalidCode", Catalan));
+                ui.Toast(CTTConfig.Tr("invalidCode", Catalan));
                 return;
             }
 
             string name = Sanitize(ui.PlayerName);
-
-            if (ui.P2pMode)
+            SetPhase(GamePhase.Lobby);
+            p2p.Join(code, name);
+            if (!p2p.IsActive)
             {
-                SetPhase(GamePhase.Lobby);
-                p2p.Join(code, name);
-                if (!p2p.IsActive)
-                {
-                    SetPhase(GamePhase.Home);
-                    return;
-                }
-                RoomCode = p2p.RoomCode;
-                PlayerId = p2p.PlayerId;
+                SetPhase(GamePhase.Home);
                 return;
             }
-
-            network.Join(code, name, reconnect ? PlayerId : null, response =>
-            {
-                RoomCode = response.code;
-                PlayerId = response.playerId;
-                ApplyLobby(response.lobby);
-                SaveSession();
-                network.SetRoom(RoomCode, PlayerId);
-                if (Lobby != null && Lobby.status == "playing") EnterGame();
-                else
-                {
-                    SetPhase(GamePhase.Lobby);
-                    ui.RenderLobby(Lobby, PlayerId);
-                }
-            }, error =>
-            {
-                if (reconnect)
-                {
-                    ClearSession();
-                    RoomCode = null;
-                    PlayerId = null;
-                    ui.Toast("");
-                    SetPhase(GamePhase.Home);
-                }
-                else Fail(error);
-            });
+            RoomCode = p2p.RoomCode;
+            PlayerId = p2p.PlayerId;
         }
 
         /// <summary>Host/master toggles one family card. A selected card can always be
         /// removed; a third family cannot be added until one of the two is removed.</summary>
         private void ToggleFamily(string id)
         {
-            if (string.IsNullOrEmpty(id)) return;
-
-            if (ui.P2pMode && p2p != null && p2p.IsActive)
-            {
-                p2p.SetFamilies(NextFamilies(id, p2p.Families));
-                return;
-            }
-
-            if (Lobby == null || Lobby.hostId != PlayerId)
-            {
-                ui.Toast(CTTConfig.Tr("onlyHost", Catalan));
-                return;
-            }
-            network.SetFamilies(RoomCode, PlayerId, NextFamilies(id, Lobby.families),
-                response =>
-                {
-                    ApplyLobby(response.lobby);
-                    ui.RenderLobby(Lobby, PlayerId);
-                }, Fail);
+            if (string.IsNullOrEmpty(id) || p2p == null || !p2p.IsActive) return;
+            p2p.SetFamilies(NextFamilies(id, p2p.Families));
         }
 
         private static string[] NextFamilies(string id, string[] current)
@@ -448,44 +318,22 @@ namespace CatchTheTroublemaker
 
         private void SelectRole(string role)
         {
-            if (ui.P2pMode && p2p != null && p2p.IsActive)
-            {
-                p2p.SetRole(role);
-                return;
-            }
-            network.SetRole(RoomCode, PlayerId, role, response =>
-            {
-                Lobby = response.lobby;
-                ui.RenderLobby(Lobby, PlayerId);
-            }, Fail);
+            if (p2p != null && p2p.IsActive) p2p.SetRole(role);
         }
 
         private void StartMatch()
         {
-            if (ui.P2pMode && p2p != null && p2p.IsActive) { p2p.StartMatch(); return; }
-            RequestMatch("/start");
+            if (p2p != null && p2p.IsActive) p2p.StartMatch();
         }
 
         private void Rematch()
         {
-            if (ui.P2pMode && p2p != null && p2p.IsActive) { p2p.Rematch(); return; }
-            RequestMatch("/restart");
-        }
-
-        private void RequestMatch(string action)
-        {
-            network.PostMatchAction(RoomCode, PlayerId, action, response =>
-            {
-                if (response != null && response.ok) EnterGame();
-                else Fail(response == null ? null : response.error);
-            }, Fail);
+            if (p2p != null && p2p.IsActive) p2p.Rematch();
         }
 
         private void LeaveRoom()
         {
             if (p2p != null && p2p.IsActive) p2p.Leave();
-            network.Stop();
-            ClearSession();
             RoomCode = null;
             PlayerId = null;
             Lobby = null;
@@ -498,7 +346,7 @@ namespace CatchTheTroublemaker
         /* ----------------------------- pause menu ----------------------------- */
 
         /// <summary>
-        /// Shows/hides the pause menu and freezes the authoritative match. Remote
+        /// Shows/hides the pause menu and freezes the lockstep match. Remote
         /// snapshots call this with notify=false so they do not echo the command.
         /// </summary>
         private void SetPaused(bool value, bool notify = true)
@@ -509,34 +357,12 @@ namespace CatchTheTroublemaker
             paused = value;
             ui.SetPauseVisible(value);
             board.SetCameraInputPaused(value);
-            if (value)
-            {
-                if (ui.P2pMode && p2p != null && p2p.IsActive) p2p.SetLocalInput(0, 0, false);
-                nextInputAt = 0f;
-            }
+            if (value && p2p != null && p2p.IsActive)
+                p2p.SetLocalInput(0, 0, false);
             if (!notify) return;
 
-            if (ui.P2pMode)
-            {
-                if (p2p != null && p2p.IsActive) p2p.SetPaused(value);
-                if (!value) RunAfterResume();
-                return;
-            }
-
-            pauseRequestPending = true;
-            network.PostMatchAction(RoomCode, PlayerId, value ? "/pause" : "/resume",
-                _ =>
-                {
-                    pauseRequestPending = false;
-                    if (!value) RunAfterResume();
-                },
-                error =>
-                {
-                    pauseRequestPending = false;
-                    if (Phase == GamePhase.Playing && paused == value) SetPaused(!value, false);
-                    Fail(error);
-                    if (!value) RunAfterResume();
-                });
+            if (p2p != null && p2p.IsActive) p2p.SetPaused(value);
+            if (!value) RunAfterResume();
         }
 
         private void RunAfterResume()
@@ -590,12 +416,6 @@ namespace CatchTheTroublemaker
             if (board != null && lobby != null) board.SetFamilies(lobby.families);
         }
 
-        private void OnLobbyReceived(CTTLobby lobby)
-        {
-            ApplyLobby(lobby);
-            if (Phase == GamePhase.Lobby) ui.RenderLobby(lobby, PlayerId);
-        }
-
         private void OnP2pLobby(CTTLobby lobby)
         {
             ApplyLobby(lobby);
@@ -636,10 +456,8 @@ namespace CatchTheTroublemaker
             if (snapshot.status == "playing")
             {
                 if (Phase != GamePhase.Playing) EnterGame();
-                // A pause can be started by another player; mirror it locally unless
-                // our own pause/resume HTTP request is still in flight.
-                if (!pauseRequestPending && snapshot.paused != paused)
-                    SetPaused(snapshot.paused, false);
+                // A pause can be started by another player; mirror it locally.
+                if (snapshot.paused != paused) SetPaused(snapshot.paused, false);
                 bool grounded = IsLocalGrounded(snapshot);
                 if (grounded && !localGrounded)
                 {
@@ -696,8 +514,8 @@ namespace CatchTheTroublemaker
 
         /// <summary>
         /// Coin events are broadcast for every player; play the sound only for the
-        /// local player. This covers server mode, P2P Solo ("local-solo") and P2P
-        /// Multi (the transport peer id), because all three set PlayerId before play.
+        /// local player. P2P Solo ("local-solo") and P2P Multi (the transport peer
+        /// id) both set PlayerId before play.
         /// </summary>
         private bool IsMyCoinEvent(CTTEvent evt)
         {
@@ -715,8 +533,8 @@ namespace CatchTheTroublemaker
         }
 
         /// <summary>
-        /// Plays the family voice line once per finished match. SSE, polling and
-        /// the result endpoint can all deliver the same result, hence the key.
+        /// Plays the family voice line once per finished match. Snapshots and the
+        /// result callback can both deliver the same result, hence the key.
         /// </summary>
         private void PlayResultDialogue(CTTResult result)
         {
@@ -729,25 +547,7 @@ namespace CatchTheTroublemaker
                 CTTDialogue.ForResult(result, Lobby == null ? null : Lobby.families));
         }
 
-        private void Fail(string error)
-        {
-            ui.Toast(string.IsNullOrEmpty(error)
-                ? CTTConfig.Tr("connectionError", Catalan)
-                : error);
-        }
-
         /* ----------------------------- preferences ----------------------------- */
-
-        private void ToggleP2pMode()
-        {
-            if (Phase != GamePhase.Home)
-            {
-                ui.Toast(CTTConfig.Tr("backHome", Catalan));
-                return;
-            }
-            if (p2p != null && p2p.IsActive) p2p.Leave();
-            ui.SetP2pMode(!ui.P2pMode);
-        }
 
         private void ToggleP2pKind()
         {
@@ -758,29 +558,6 @@ namespace CatchTheTroublemaker
             }
             if (p2p != null && p2p.IsActive) p2p.Leave();
             ui.SetP2pSolo(!ui.P2pSolo);
-        }
-
-        private void TestConnection()
-        {
-            ui.Toast(CTTConfig.Tr("testing", Catalan));
-            network.TestConnection(
-                _ => ui.Toast(CTTConfig.Tr("connectionOk", Catalan)),
-                Fail);
-        }
-
-        private void FindLanServer(bool automatic)
-        {
-            if (discovery == null) return;
-            if (!automatic) ui.Toast(CTTConfig.Tr("searching", Catalan));
-            discovery.Find(url =>
-            {
-                ui.SetServerUrl(url);
-                string label = automatic ? CTTConfig.Tr("autoFound", Catalan) : CTTConfig.Tr("found", Catalan);
-                ui.Toast(label + " " + url);
-            }, error =>
-            {
-                if (!automatic) ui.Toast(error);
-            });
         }
 
         private void ToggleLanguage()
@@ -805,20 +582,6 @@ namespace CatchTheTroublemaker
             string result = (value ?? "").Trim();
             if (result.Length == 0) result = "Player";
             return result.Substring(0, Mathf.Min(24, result.Length));
-        }
-
-        private void SaveSession()
-        {
-            PlayerPrefs.SetString(CodeKey, RoomCode);
-            PlayerPrefs.SetString(IdKey, PlayerId);
-            PlayerPrefs.Save();
-        }
-
-        private static void ClearSession()
-        {
-            PlayerPrefs.DeleteKey(CodeKey);
-            PlayerPrefs.DeleteKey(IdKey);
-            PlayerPrefs.Save();
         }
     }
 }

@@ -2,8 +2,8 @@ using System;
 
 namespace CatchTheTroublemaker
 {
-    // Serializable DTOs matching the JSON returned by server/index.js.
-    // JsonUtility cannot deserialize a top-level array, so every response is an object.
+    // Serializable DTOs shared by the deterministic P2P engine and its UI.
+    // JsonUtility cannot deserialize a top-level array, so every object is wrapped.
 
     [Serializable]
     public class CTTLocalizedName
@@ -181,82 +181,5 @@ namespace CatchTheTroublemaker
         public CTTResult result;
         public CTTMap map;
         public CTTLobby lobby;
-    }
-
-    [Serializable]
-    public class CTTRoomResponse
-    {
-        public string code;
-        public string playerId;
-        public CTTLobby lobby;
-        public string error;
-    }
-
-    [Serializable]
-    public class CTTLobbyResponse
-    {
-        public bool ok;
-        public CTTLobby lobby;
-        public string error;
-    }
-
-    [Serializable]
-    public class CTTOkResponse
-    {
-        public bool ok;
-        public string error;
-    }
-
-    [Serializable]
-    public class CTTResultResponse
-    {
-        public string status;
-        public bool finished;
-        public CTTResult result;
-        public string error;
-    }
-
-    // --- Requests ---
-    [Serializable]
-    public class CTTNameRequest
-    {
-        public string name;
-    }
-
-    [Serializable]
-    public class CTTJoinRequest
-    {
-        public string name;
-        public string playerId;
-    }
-
-    [Serializable]
-    public class CTTRoleRequest
-    {
-        public string playerId;
-        public string role;
-    }
-
-    [Serializable]
-    public class CTTFamiliesRequest
-    {
-        public string playerId;
-        public string[] families;
-    }
-
-    [Serializable]
-    public class CTTStartRequest
-    {
-        public string playerId;
-    }
-
-    [Serializable]
-    public class CTTInputRequest
-    {
-        public string playerId;
-        public int dx;
-        public int dy;
-        public bool sprint;
-        public bool use;
     }
 }

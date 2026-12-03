@@ -944,3 +944,46 @@ canvien.
   encavalcaments nous a 1000 px.
 - `git diff --check`: sense problemes d'espaiat. Cap *push*; només commits
   locals.
+
+## 24. Unity només P2P: fora el mètode antic per IP
+
+> "Can you remove the old connection method with an IP adress and only keep the
+> P2P connection method in the game?"
+
+### Decisió
+
+El client Unity deixa de tenir dos mètodes de connexió. El camí HTTP/SSE amb URL
+de servidor, descoberta LAN i botó de prova era el mètode antic per IP; s'elimina
+sencer i P2P passa a ser l'única opció. El servidor Node es conserva perquè el
+client navegador de `public/` encara el necessita, però Unity no hi connecta.
+
+### Canvis
+
+- Home: fora el camp **Server URL**, **FIND LAN**, **TEST** i el commutador
+  **MODE: ONLINE / MODE: P2P**. Queden el nom, el selector **P2P: SOLO /
+  P2P: MULTI**, el botó de crear/jugar, el codi de sala i el JOIN.
+- `GameManager`: elimina les branques de servidor, la reconnexió desada, el
+  sondeig de `CTTApi.ServerUrl`, la descoberta automàtica i les comandes HTTP de
+  crear/unir/rol/famílies/iniciar/repetir/pausa. Tota la partida passa per
+  `P2PGame` i el motor determinista local.
+- Eliminats `NetworkManager.cs`, `CTTApi.cs`, `CTTSseClient.cs` i
+  `CTTLanDiscovery.cs`, juntament amb els DTOs de peticions/respostes HTTP que
+  només feien servir ells.
+- Escena i editor: el `GameManager` ja no té el fill `Network` ni la referència
+  serialitzada `network`; `Tools > Catch the Troublemaker > Setup Scene` deixa de
+  crear aquests components. S'afegeix **Clear Legacy Connection Settings** per
+  esborrar les claus antigues de `PlayerPrefs`.
+- `CTTConfig`: s'eliminen els textos de servidor, TEST, FIND, modes i errors de
+  connexió que ja no es mostren.
+- Docs: README, `docs/P2P.md`, `docs/NETWORKING.md`, el README del client Unity i
+  la presentació expliquen que Unity és P2P-only i que el servidor queda per al
+  navegador.
+
+### Verificació
+
+- Roslyn d'Unity 6: **0 errors** (només avisos preexistents de
+  `FindFirstObjectByType`).
+- `npm test`: **38/38** (servidor i navegador intactes).
+- `node --check public/app.js` i `node --check server/index.js`: correctes.
+- `git diff --check`: sense problemes d'espaiat. Cap *push*; només commits
+  locals.

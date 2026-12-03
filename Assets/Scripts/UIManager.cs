@@ -20,9 +20,6 @@ namespace CatchTheTroublemaker
         public event Action LeaveRequested;
         public event Action LanguageToggled;
         public event Action ContrastToggled;
-        public event Action ConnectionTestRequested;
-        public event Action DiscoveryRequested;
-        public event Action P2pModeToggled;
         public event Action P2pKindToggled;
         public event Action PauseResumeRequested;
         public event Action PauseRestartRequested;
@@ -32,10 +29,7 @@ namespace CatchTheTroublemaker
         /// <summary>Project display font, assigned by the editor scene setup.</summary>
         public Font uiFont;
 
-        /// <summary>True when the home screen is configured for hostless LAN play.</summary>
-        public bool P2pMode { get; private set; }
-
-        /// <summary>In P2P mode: one real player plus bots instead of a code-based room.</summary>
+        /// <summary>One real player plus bots instead of a code-based room.</summary>
         public bool P2pSolo { get; private set; }
 
         /// <summary>True while the local player is a grounded troublemaker spectator.</summary>
@@ -53,43 +47,29 @@ namespace CatchTheTroublemaker
 
         public string PlayerName => nameField != null ? nameField.text : "";
 
-        public void SetServerUrl(string url)
-        {
-            CTTApi.ServerUrl = url;
-            EnsureBuilt();
-            if (serverField != null) serverField.text = url;
-        }
-
-        /// <summary>Switches the home screen between server and hostless P2P play.</summary>
-        public void SetP2pMode(bool enabled)
-        {
-            P2pMode = enabled;
-            EnsureBuilt();
-            bool ca = game != null && game.Catalan;
-            string captionKey = !enabled ? "server"
-                : P2pSolo ? "p2pSoloCaption" : "p2pMultiCaption";
-            string createKey = !enabled ? "create"
-                : P2pSolo ? "playSolo" : "createP2p";
-            if (serverCaptionLabel != null) serverCaptionLabel.text = CTTConfig.Tr(captionKey, ca);
-            if (modeLabel != null)
-                modeLabel.text = CTTConfig.Tr(enabled ? "modeP2p" : "modeServer", ca);
-            if (createLabel != null) createLabel.text = CTTConfig.Tr(createKey, ca);
-            if (p2pKindLabel != null)
-                p2pKindLabel.text = CTTConfig.Tr(P2pSolo ? "kindSolo" : "kindMulti", ca);
-            if (serverField != null) serverField.gameObject.SetActive(!enabled);
-            if (findButton != null) findButton.gameObject.SetActive(!enabled);
-            if (testButton != null) testButton.gameObject.SetActive(!enabled);
-            if (p2pKindButton != null) p2pKindButton.gameObject.SetActive(enabled);
-            if (joinField != null) joinField.gameObject.SetActive(enabled && !P2pSolo);
-            if (joinButton != null) joinButton.gameObject.SetActive(enabled && !P2pSolo);
-            Toast(enabled ? CTTConfig.Tr(P2pSolo ? "p2pSoloHint" : "p2pMultiHint", ca) : "");
-        }
-
-        /// <summary>Switches P2P between a solo match with bots and a code-based room.</summary>
+        /// <summary>Switches between a solo match with bots and a code-based room.</summary>
         public void SetP2pSolo(bool enabled)
         {
             P2pSolo = enabled;
-            SetP2pMode(P2pMode); // refresh captions, button labels and visibility
+            RefreshHomeMode(true);
+        }
+
+        /// <summary>Updates the Home captions, labels and controls for the session kind.</summary>
+        private void RefreshHomeMode(bool showHint = false)
+        {
+            EnsureBuilt();
+            bool ca = game != null && game.Catalan;
+            if (homeModeCaption != null)
+                homeModeCaption.text = CTTConfig.Tr(P2pSolo ? "p2pSoloCaption" : "p2pMultiCaption", ca);
+            if (createLabel != null)
+                createLabel.text = CTTConfig.Tr(P2pSolo ? "playSolo" : "createP2p", ca);
+            if (p2pKindLabel != null)
+                p2pKindLabel.text = CTTConfig.Tr(P2pSolo ? "kindSolo" : "kindMulti", ca);
+            if (p2pKindButton != null) p2pKindButton.gameObject.SetActive(true);
+            if (joinField != null) joinField.gameObject.SetActive(!P2pSolo);
+            if (joinButton != null) joinButton.gameObject.SetActive(!P2pSolo);
+            if (showHint)
+                Toast(CTTConfig.Tr(P2pSolo ? "p2pSoloHint" : "p2pMultiHint", ca));
         }
 
         private GameManager game;
@@ -103,9 +83,9 @@ namespace CatchTheTroublemaker
         private RectTransform touchPad, sprintButtonRect, freezeButtonRect;
         private Image resultSpeakerIcon;
         private Text resultSpeakerLabel;
-        private Text modeLabel, serverCaptionLabel, createLabel, p2pKindLabel;
-        private Button modeButton, findButton, testButton, createButton, p2pKindButton, joinButton, freezeButton;
-        private InputField nameField, serverField, joinField;
+        private Text homeModeCaption, createLabel, p2pKindLabel;
+        private Button createButton, p2pKindButton, joinButton, freezeButton;
+        private InputField nameField, joinField;
         private readonly Button[] roleButtons = new Button[6];
         private readonly List<Button> familyButtons = new List<Button>();
         private readonly List<string> familyIds = new List<string>();
@@ -134,27 +114,14 @@ namespace CatchTheTroublemaker
             // GameManager.Awake() may run before this component's Awake() when the
             // managers live on separate scene objects, so never assume Build() ran.
             EnsureBuilt();
-            serverField.text = CTTApi.ServerUrl;
             if (game.Catalan || game.HighContrast)
                 Refresh(game.Catalan, game.HighContrast, null, null, null, null, GamePhase.Home);
         }
 
         private void EnsureBuilt()
         {
-            if (canvas != null && serverField != null && homePanel != null) return;
+            if (canvas != null && homePanel != null) return;
             Build();
-        }
-
-        private void ApplyServer()
-        {
-            if (serverField == null) return;
-            string value = (serverField.text ?? "").Trim();
-            if (value.Length == 0) return;
-            if (!value.StartsWith("http://", System.StringComparison.OrdinalIgnoreCase) &&
-                !value.StartsWith("https://", System.StringComparison.OrdinalIgnoreCase))
-                value = "http://" + value;
-            if (serverField.text != value) serverField.text = value;
-            CTTApi.ServerUrl = value;
         }
 
         /* ----------------------------- construction ----------------------------- */
@@ -207,7 +174,7 @@ namespace CatchTheTroublemaker
             toast.resizeTextMinSize = 16;
             toast.resizeTextMaxSize = 24;
 
-            if (P2pMode) SetP2pMode(true);
+            RefreshHomeMode();
         }
 
         private static RectTransform At(RectTransform parent, string name, float width, float height,
@@ -274,38 +241,22 @@ namespace CatchTheTroublemaker
             nameField = CttUi.Field(card, "Name", "Marta", PlayerPrefs.GetString(CTTConfig.NamePrefKey, ""),
                 new Vector2(0.5f, 1f), new Vector2(900, 60), new Vector2(0, -306));
 
-            serverCaptionLabel = CttUi.Label(At(card, "ServerCaption", 900, 32, 362), "Text",
-                CTTConfig.Tr("server", ca), 22, CttUi.Muted, TextAnchor.MiddleLeft);
-            serverField = CttUi.Field(card, "Server", CTTConfig.DefaultServer, CTTApi.ServerUrl,
-                new Vector2(0.5f, 1f), new Vector2(410, 56), new Vector2(-270, -412));
-            // Commit as soon as the field loses focus or Enter is pressed, so the URL
-            // is stored even if the player never presses TEST/Create/Join.
-            serverField.onEndEdit.AddListener(_ => ApplyServer());
-            findButton = CttUi.Button(card, "FindLan", CTTConfig.Tr("find", ca), CttUi.Panel,
-                () => DiscoveryRequested?.Invoke(),
-                new Vector2(0.5f, 1f), new Vector2(110, 56), new Vector2(-5, -412), 15);
-            testButton = CttUi.Button(card, "TestConnection", CTTConfig.Tr("test", ca), CttUi.Panel,
-                () => { ApplyServer(); ConnectionTestRequested?.Invoke(); },
-                new Vector2(0.5f, 1f), new Vector2(150, 56), new Vector2(135, -412), 20);
-            modeButton = CttUi.Button(card, "Mode", "", CttUi.Accent2,
-                () => P2pModeToggled?.Invoke(),
-                new Vector2(0.5f, 1f), new Vector2(190, 56), new Vector2(315, -412), 16);
-            modeLabel = modeButton.GetComponentInChildren<Text>();
-            // Visible only in P2P mode; the server-only fields leave this row free.
+            homeModeCaption = CttUi.Label(At(card, "ModeCaption", 900, 32, 362), "Text",
+                CTTConfig.Tr("p2pMultiCaption", ca), 22, CttUi.Muted, TextAnchor.MiddleLeft);
             p2pKindButton = CttUi.Button(card, "P2pKind", "", CttUi.Accent2,
                 () => P2pKindToggled?.Invoke(),
                 new Vector2(0.5f, 1f), new Vector2(250, 56), new Vector2(0, -412), 16);
             p2pKindLabel = p2pKindButton.GetComponentInChildren<Text>();
 
-            createButton = CttUi.Button(card, "Create", CTTConfig.Tr("create", ca), CttUi.Accent,
-                () => { ApplyServer(); CreateRequested?.Invoke(nameField.text); },
+            createButton = CttUi.Button(card, "Create", CTTConfig.Tr("createP2p", ca), CttUi.Accent,
+                () => CreateRequested?.Invoke(nameField.text),
                 new Vector2(0.5f, 1f), new Vector2(900, 72), new Vector2(0, -500));
             createLabel = createButton.GetComponentInChildren<Text>();
 
             joinField = CttUi.Field(card, "JoinCode", "FQJFD", "",
                 new Vector2(0.5f, 1f), new Vector2(560, 60), new Vector2(-170, -590));
             joinButton = CttUi.Button(card, "Join", CTTConfig.Tr("join", ca), CttUi.Accent2,
-                () => { ApplyServer(); JoinRequested?.Invoke(joinField.text.Trim().ToUpperInvariant()); },
+                () => JoinRequested?.Invoke(joinField.text.Trim().ToUpperInvariant()),
                 new Vector2(0.5f, 1f), new Vector2(300, 60), new Vector2(320, -590), 26);
 
             CttUi.Label(At(card, "Rules", 960, 136, 700), "Text", CTTConfig.Tr("rules", ca), 22, CttUi.Muted);
@@ -704,8 +655,8 @@ namespace CatchTheTroublemaker
             if (lobby == null) return;
             EnsureBuilt();
             bool ca = game != null && game.Catalan;
-            bool solo = P2pMode && P2pSolo;
-            bool multiplayer = P2pMode && !P2pSolo;
+            bool solo = P2pSolo;
+            bool multiplayer = !P2pSolo;
             if (lobbyCodeCaption != null)
                 lobbyCodeCaption.text = CTTConfig.Tr(solo ? "soloMode" : "roomCode", ca);
             lobbyCode.text = solo ? CTTConfig.Tr("youPlusBots", ca) : lobby.code;
@@ -964,10 +915,8 @@ namespace CatchTheTroublemaker
         public void Refresh(bool catalan, bool contrast, CTTState state, CTTLobby lobby,
             CTTResult result, string playerId, GamePhase current, bool paused = false)
         {
-            string serverUrl = CTTApi.ServerUrl;
             string playerName = PlayerName;
             Build();
-            serverField.text = serverUrl;
             nameField.text = playerName;
             phase = current;
             ShowPhase(current);

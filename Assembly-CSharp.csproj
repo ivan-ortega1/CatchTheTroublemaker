@@ -65,7 +65,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Assets\Scripts\CTTDialogue.cs" />
-    <Compile Include="Assets\Scripts\NetworkManager.cs" />
     <Compile Include="Assets\Scripts\CTTDraw.cs" />
     <Compile Include="Assets\Scripts\CttSfx.cs" />
     <Compile Include="Assets\Scripts\PlayerController.cs" />
@@ -73,10 +72,7 @@
     <Compile Include="Assets\Scripts\CTTHoldButton.cs" />
     <Compile Include="Assets\Scripts\CTTCharacterCatalog.cs" />
     <Compile Include="Assets\Scripts\P2PGame.cs" />
-    <Compile Include="Assets\Scripts\CTTSseClient.cs" />
-    <Compile Include="Assets\Scripts\CTTLanDiscovery.cs" />
     <Compile Include="Assets\Scripts\BoardRenderer.cs" />
-    <Compile Include="Assets\Scripts\CTTApi.cs" />
     <Compile Include="Assets\Scripts\P2PEngine.cs" />
     <Compile Include="Assets\Scripts\P2PTransport.cs" />
     <Compile Include="Assets\Scripts\CTTData.cs" />

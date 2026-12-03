@@ -5,8 +5,6 @@ namespace CatchTheTroublemaker
 {
     public static class CTTConfig
     {
-        public const string DefaultServer = "http://localhost:3000";
-        public const string PlayerPrefKey = "ctt_unity_server";
         public const string NamePrefKey = "ctt_unity_name";
 
         /// <summary>Minimum number of real (non-bot) players to start a P2P multiplayer match.</summary>
@@ -107,14 +105,7 @@ namespace CatchTheTroublemaker
             { "title", new[] { "CATCH THE TROUBLEMAKER", "CATCH THE TROUBLEMAKER" } },
             { "tagline", new[] { "One kid. Fifty coins. Two very tired parents.", "Un nen. Cinquanta monedes. Dos pares molt cansats." } },
             { "name", new[] { "Your name", "El teu nom" } },
-            { "server", new[] { "Server URL  -  other PCs: use the host's LAN IP", "URL del servidor  -  altres PCs: IP LAN de l'amfitrió" } },
-            { "test", new[] { "TEST", "PROVA" } },
-            { "find", new[] { "FIND LAN", "CERCA LAN" } },
-            { "modeServer", new[] { "MODE: ONLINE", "MODE: EN LÍNIA" } },
-            { "modeP2p", new[] { "MODE: P2P", "MODE: P2P" } },
-            { "p2pServer", new[] { "P2P  -  same network, no server needed", "P2P  -  mateixa xarxa, sense servidor" } },
             { "createP2p", new[] { "CREATE P2P ROOM", "CREA SALA P2P" } },
-            { "p2pHint", new[] { "P2P: everyone joins with the same 5-letter code. No server, no endpoint.", "P2P: tots s'uneixen amb el mateix codi de 5 lletres. Sense servidor ni endpoint." } },
             { "kindSolo", new[] { "P2P: SOLO", "P2P: SOL" } },
             { "kindMulti", new[] { "P2P: MULTI", "P2P: MULTI" } },
             { "playSolo", new[] { "PLAY SOLO", "JUGAR SOL" } },
@@ -133,14 +124,7 @@ namespace CatchTheTroublemaker
             { "familyB", new[] { "FAMILY B", "FAMÍLIA B" } },
             { "onlyHost", new[] { "Only the room creator can start the match.", "Només qui crea la sala pot començar la partida." } },
             { "waitHost", new[] { "Waiting for the room creator to start…", "Esperant que qui crea la sala comenci…" } },
-            { "searching", new[] { "Searching LAN…", "Cercant a la LAN…" } },
-            { "found", new[] { "Found:", "Trobat:" } },
-            { "autoFound", new[] { "LAN server:", "Servidor LAN:" } },
-            { "testing", new[] { "Testing server…", "Provant el servidor…" } },
-            { "connectionOk", new[] { "Server OK", "Servidor OK" } },
-            { "create", new[] { "CREATE ROOM", "CREAR SALA" } },
             { "join", new[] { "JOIN ROOM", "UNIR-SE" } },
-            { "code", new[] { "Room code (5 letters)", "Codi de sala (5 lletres)" } },
             { "rules", new[] {
                 "RULES  -  A troublemaker wins at 50 coins. Parents win by grounding both kids (3 catches each) or on time. Only a child's OWN parents can catch them. Caught kids drop every coin.",
                 "REGLES  -  Un entremaliat guanya en arribar a 50 monedes. Els pares guanyen si castiguen els dos nens (3 captures cadascun) o per temps. Només els pares propis poden agafar el seu fill." } },
@@ -198,8 +182,6 @@ namespace CatchTheTroublemaker
             { "lang", new[] { "CA / EN", "EN / CA" } },
             { "contrast", new[] { "HIGH CONTRAST", "ALT CONTRAST" } },
             { "invalidCode", new[] { "A room code has 5 characters.", "Un codi de sala té 5 caràcters." } },
-            { "reconnecting", new[] { "Reconnecting…", "Reconnectant…" } },
-            { "connectionError", new[] { "Connection error", "Error de connexió" } },
         };
 
         public static string Tr(string key, bool catalan)

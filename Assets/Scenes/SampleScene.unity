@@ -868,21 +868,6 @@ Transform:
   - {fileID: 527676801}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!115 &1327775555
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: CttSseClient
-  m_Namespace: CatchTheTroublemaker
-  m_AssemblyName: Assembly-CSharp
 --- !u!114 &1596288326
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1545,7 +1530,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a4ad54e3f2065fb4788dc94383a3e997, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CatchTheTroublemaker.PlayerController
-  SendInterval: 0.1
 --- !u!4 &1597938190
 Transform:
   m_ObjectHideFlags: 0
@@ -1575,77 +1559,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.InputSystem::UnityEngine.InputSystem.InputActionReference
   m_Asset: {fileID: 1596288326}
   m_ActionId: 44b200b1-1557-4083-816c-b22cbdf77ddf
---- !u!1 &1692477225
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1692477229}
-  - component: {fileID: 1692477226}
-  - component: {fileID: 1692477228}
-  - component: {fileID: 1692477227}
-  m_Layer: 0
-  m_Name: Network
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1692477226
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1692477225}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0063b3f3097c006499c1037cf3ae9328, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CatchTheTroublemaker.NetworkManager
-  pollInterval: 0.35
---- !u!114 &1692477227
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1692477225}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1327775555}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CatchTheTroublemaker.CttSseClient
---- !u!114 &1692477228
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1692477225}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 614ab4293d44fee41ad551b0af5e2f1a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CatchTheTroublemaker.CTTApi
---- !u!4 &1692477229
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1692477225}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1928719729}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1751479390
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1750,7 +1663,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: be0be4263221d2b47a7693f551668cbd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CatchTheTroublemaker.GameManager
-  network: {fileID: 1692477226}
   ui: {fileID: 966933480}
   board: {fileID: 1754458355}
   playerInput: {fileID: 1597938189}
@@ -1772,7 +1684,6 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1692477229}
   - {fileID: 966933481}
   - {fileID: 1754458356}
   - {fileID: 1597938190}

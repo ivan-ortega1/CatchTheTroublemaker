@@ -1,111 +1,66 @@
-# Playing across machines and networks
+# Networking (browser server and Unity P2P)
 
-The Unity client only ever needs one setting: **Server URL** on the home screen.
-What you put there depends on where the Node server runs.
+The repository has two separate connection methods:
 
-`localhost` always means **the device running the client**. It is correct only when
-the Node server runs on that same device.
+- **Unity client — P2P only.** There is no server URL, no LAN-server discovery and
+  no connection test. Peers on the same LAN find each other over UDP 3002 and use a
+  direct TCP mesh. See [P2P.md](P2P.md). Unity cannot join a browser server room.
+- **Browser client — Node server.** Open the URL printed by `node server/index.js`;
+  no URL field is needed because the browser loads the page from that same server.
 
-```
-Clients --HTTP/SSE--> http://<host>:3000
-```
-
-## Automatic LAN discovery (same network)
-
-The server listens on **UDP 3001** and answers broadcast probes from Unity clients.
-On a client in the same network you do **not** need to type anything:
-
-- On startup, if the saved URL is `localhost` and that is not reachable, the client
-  automatically searches the LAN, finds the host and fills in **Server URL**.
-- You can also press **FIND LAN** on the Home screen at any time. It says
-  `Found: http://…:3000` when the host answers.
-
-The Windows firewall rule installed with Node.js allows both TCP (3000) and UDP
-(3001), so no manual rule is normally needed. If discovery finds nothing, check that
-the host server is running and that the machines are on the same Wi-Fi (guest Wi-Fi
-and client isolation block broadcasts).
-
-Start the server on the host with:
+## Browser server
 
 ```bash
 node server/index.js
 ```
 
-It listens on all interfaces (`::`) and prints the addresses you can share:
+It listens on all interfaces and prints the addresses you can share:
 
 ```
 Catch the Troublemaker -> http://localhost:3000
-  SHARE THIS: http://192.168.0.253:3000   (same Wi-Fi / LAN)
-  LAN: http://10.0.0.5:3000   (same Wi-Fi only)
-Players on mobile data / another network need a public tunnel URL or a cloud host.
+  LAN: http://192.168.1.20:3000   (same Wi-Fi only)
 ```
 
-## 1. Same device as the server
+### Same device
 
-Use the default `http://localhost:3000`.
+Open `http://localhost:3000`.
 
-## 2. Different machine, same home network
+### Different machine on the same Wi-Fi/LAN
 
-1. Connect both machines to the **same Wi-Fi/LAN** (the second machine must **not** be on mobile data).
-2. On the host, copy the `SHARE THIS` URL printed by the server.
-3. On the other machine, paste it into **Server URL** in Unity and press **TEST**.
-   It should say **Server OK**.
-4. Allow Node.js through the host firewall. On Windows the installer usually creates
-   an inbound *Node.js JavaScript Runtime* rule; otherwise allow TCP port 3000.
+1. Connect both machines to the same Wi-Fi/LAN.
+2. Open the host's LAN URL (for example `http://192.168.1.20:3000`) in the browser.
+3. Allow Node.js through the host firewall (TCP port 3000).
 
-If `TEST` fails, check: server still running, both devices on the same subnet,
-firewall rule, and that you typed `http://<ip>:3000` with no trailing path.
+### Different networks (mobile data, another house, internet)
 
-## 3. Different networks (mobile data, another house, internet)
-
-A LAN address cannot be reached from another network. You need a **public URL** that
-forwards to the host's port 3000. Pick one:
-
-### Option A — Cloudflare Tunnel (no port forwarding, free)
+A LAN address cannot be reached from another network. Publish port 3000 with a
+tunnel or deploy the Node server to a cloud host:
 
 ```bash
-# install cloudflared once, then:
+# Cloudflare Tunnel
 cloudflared tunnel --url http://localhost:3000
-```
 
-It prints an `https://<random>.trycloudflare.com` URL. Paste that into **Server URL**
-on every client. The tunnel process must stay running.
-
-### Option B — ngrok
-
-```bash
+# or ngrok
 ngrok http 3000
 ```
 
-Use the printed `https://...` forwarding URL.
+Use the printed public URL in every browser. For a cloud deployment, start with
+`node server/index.js`, bind to `0.0.0.0` (the Node default) and respect `PORT`
+(already implemented). The server sends permissive CORS headers.
 
-### Option C — Host the server in the cloud
-
-Deploy `server/` to Render, Railway, Fly.io, etc. as a Node service:
-
-- start command: `node server/index.js`
-- bind to `0.0.0.0` (the Node default) and respect the `PORT` environment variable
-  (already implemented).
-
-Then use the deployment's public URL in every client. This is the most reliable
-option for a game night with people on different networks.
-
-> Note: browsers must also allow the public URL. The Node server sends permissive
-> CORS headers, and Unity's `UnityWebRequest` works with the `https://` URLs provided
-> by these tunnels/cloud hosts.
-
-## Changing servers while playing
-
-If you switch networks while a room is open, use **Leave → Home**, set the new Server
-URL, press **TEST**, then create or join again. The lobby keeps polling every 350 ms,
-so it recovers by itself once the host is reachable again.
-
-## Quick checklist
+## Quick checklist (browser)
 
 | Symptom | Most likely cause |
 | --- | --- |
-| `Cannot reach http://localhost:3000` on a second machine | You left `localhost`; use the host's LAN/public URL |
-| `Cannot reach http://192.168.x.x:3000` on mobile data | LAN IP is not routable from mobile data; use a tunnel/cloud URL |
-| `TEST` fails on the host too | Server not running, or wrong port |
-| `TEST` works on host but not on another LAN machine | Firewall blocking port 3000, or different Wi-Fi/subnet |
-| Connects, then lobby freezes after switching networks | Change Server URL via Leave → Home and TEST again |
+| `http://localhost:3000` fails on a second machine | `localhost` means that machine; use the host's LAN/public URL |
+| `http://192.168.x.x:3000` fails on mobile data | LAN IP is not routable from mobile data; use a tunnel/cloud URL |
+| Browser page loads but the lobby does not update | Server not running, wrong URL, or firewall blocking port 3000 |
+| Works on host but not on another LAN machine | Firewall blocking port 3000, or different Wi-Fi/subnet |
+
+## Unity P2P checklist
+
+| Symptom | Most likely cause |
+| --- | --- |
+| No peers appear after joining a code | Different Wi-Fi/subnet, guest Wi-Fi/client isolation, or a firewall blocking UDP 3002 / the TCP mesh |
+| START stays disabled | Fewer than 2 real players, a missing role, or fewer than two chosen families |
+| A peer disappears mid-match | Explicit leave/quit, or no heartbeat for 6 seconds |

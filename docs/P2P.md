@@ -1,14 +1,14 @@
-# Peer-to-peer mode (no server, no host)
+# Peer-to-peer play (no server, no host)
 
-The Unity client has a second networking mode: **P2P**. In this mode there is no
-Node server, no host/master player and no HTTP winner endpoint. Every machine runs
-the same game simulation locally and computes the same winner.
+The Unity client uses **P2P as its only connection method**. There is no Node server,
+no server URL field, no LAN-server discovery, no connection test and no HTTP winner
+endpoint. Every machine runs the same game simulation locally and computes the same
+winner. The Node server in this repository is retained for the browser client only.
 
 ## How to play
 
-1. On the Home screen press **MODE: ONLINE** until it reads **MODE: P2P**. The
-   Server URL field, FIND LAN and TEST buttons disappear — they are not needed.
-2. Press the new **P2P: MULTI / P2P: SOLO** button to choose the kind of session.
+1. On the Home screen use the **P2P: MULTI / P2P: SOLO** button to choose the session kind.
+2. Solo shows **PLAY SOLO**; Multi shows **CREATE P2P ROOM** and a join-code field.
 
 ### Solo (1 real player + 5 bots)
 
@@ -61,7 +61,7 @@ peer C  ─┘
 | Discovery + mesh | `Assets/Scripts/P2PTransport.cs` | Finds peers on the LAN, opens one TCP connection per pair, delivers newline-delimited JSON messages. |
 | Deterministic rules | `Assets/Scripts/P2PEngine.cs` | C# port of `server/engine.js`: seeded map, BFS bots, collision, coins, family-only catching, respawn, win detection. |
 | Session / lockstep | `Assets/Scripts/P2PGame.cs` | Solo session (one human + five bots, no transport), room code, role claims, master-only family selection broadcast in the roster, hostless seed and player-list agreement, 20 Hz input exchange, 2-human minimum for multiplayer, local result. |
-| UI / integration | `UIManager.cs`, `GameManager.cs` | Mode switch and routing; the existing BoardRenderer/HUD draw P2P snapshots exactly like server snapshots. |
+| UI / integration | `UIManager.cs`, `GameManager.cs` | Session-kind switch and routing; the existing BoardRenderer/HUD draw P2P snapshots. |
 
 ### No central server, no endpoint
 
@@ -84,9 +84,9 @@ peer C  ─┘
   **lowest peer id** — a deterministic tie-break, not a permanent host.
 - Role conflicts use the same "lowest peer id wins" rule; remaining free roles are
   assigned in peer-id order.
-- The winner is computed by `P2PMatch` on each machine. The assignment's HTTP
-  `GET /api/rooms/:code/result` endpoint exists only in the optional server mode
-  and is deliberately unused here.
+- The winner is computed by `P2PMatch` on each machine. The HTTP
+  `GET /api/rooms/:code/result` endpoint belongs to the browser server client and
+  is not used by Unity at all.
 
 ### Lockstep
 
@@ -108,16 +108,17 @@ keeps pumping messages even while its Unity window is not focused.
 
 The C# engine was checked against the authoritative JS engine for the same seed,
 the same six players and 400 ticks, and for a 2-human + 4-bot match. Positions,
-coin counts, lives and map layout matched exactly. After the Solo/Multiplayer
-change, all `Assets/Scripts` and `Assets/Editor` C# files compile with Unity's
-Roslyn with 0 errors and `npm test` still passes 15/15.
+coin counts, lives and map layout matched exactly. After removing the legacy Unity IP/server connection method, the remaining
+`Assets/Scripts` and `Assets/Editor` C# files were checked with Unity's Roslyn
+with 0 errors and `npm test` still passes 38/38.
 
 ## Limitations
 
 - **Same LAN only for now.** UDP broadcast and direct TCP do not cross NAT. For
-  players on different networks, either keep using the server mode with a public
-  tunnel (see [NETWORKING.md](NETWORKING.md)) or add a relay/tunnel to the P2P
-  transport later. P2P does not remove the addressing problem across the internet.
+  players on different networks, the Unity client currently has no server/tunnel
+  fallback; add a relay/tunnel to the P2P transport later, or use the browser
+  client with the Node server for remote play. P2P does not remove the addressing
+  problem across the internet.
 - Guest Wi-Fi / client isolation blocks peer discovery.
 - A peer joining after the match has started waits for the next match.
 - All peers must use the same build (same gameplay constants).

@@ -25,15 +25,16 @@ namespace CatchTheTroublemaker.Editor
         private const string CoinSfx = "Assets/Audio/Sound/SFX_CoinPickup.mp3";
         private const string UiFontPath = "Assets/Fonts/DK_Black_Bamboo.ttf";
 
-        [MenuItem("Tools/Catch the Troublemaker/Reset Connection Settings")]
-        public static void ResetConnectionSettings()
+        [MenuItem("Tools/Catch the Troublemaker/Clear Legacy Connection Settings")]
+        public static void ClearLegacyConnectionSettings()
         {
-            string old = PlayerPrefs.GetString(CTTConfig.PlayerPrefKey, CTTConfig.DefaultServer);
-            PlayerPrefs.DeleteKey(CTTConfig.PlayerPrefKey);
+            // Builds before the P2P-only switch stored a server URL and a room
+            // session in PlayerPrefs. They are unused now, so remove them once.
+            PlayerPrefs.DeleteKey("ctt_unity_server");
             PlayerPrefs.DeleteKey("ctt_code");
             PlayerPrefs.DeleteKey("ctt_playerId");
             PlayerPrefs.Save();
-            Debug.Log("[CTT] Cleared saved server URL (" + old + ") and room session. Press Play again.");
+            Debug.Log("[CTT] Cleared the legacy server URL and room session. Press Play again.");
         }
 
         [MenuItem("Tools/Catch the Troublemaker/Setup Scene")]
@@ -57,8 +58,6 @@ namespace CatchTheTroublemaker.Editor
             ConfigureEventSystem();
 
             GameManager manager = FindOrCreate<GameManager>("Game Manager");
-            NetworkManager network = FindExisting<NetworkManager>() ??
-                                     Ensure<NetworkManager>(Child(manager.transform, "Network"));
             UIManager ui = FindExisting<UIManager>() ??
                            Ensure<UIManager>(Child(manager.transform, "UI"));
             BoardRenderer board = FindExisting<BoardRenderer>() ??
@@ -66,11 +65,6 @@ namespace CatchTheTroublemaker.Editor
             PlayerController input = FindExisting<PlayerController>() ??
                                      Ensure<PlayerController>(Child(manager.transform, "Input"));
 
-            // The transport helpers must live on the same object as NetworkManager.
-            Ensure<CTTApi>(network.gameObject);
-            Ensure<CttSseClient>(network.gameObject);
-
-            manager.network = network;
             manager.ui = ui;
             manager.board = board;
             manager.playerInput = input;
@@ -110,7 +104,7 @@ namespace CatchTheTroublemaker.Editor
             EditorUtility.SetDirty(board);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log("[CTT] Scene setup complete: GameManager + Network/UI/World/Input wired (" + scene.path + ").");
+            Debug.Log("[CTT] Scene setup complete: GameManager + UI/World/Input wired (" + scene.path + ").");
         }
 
         private static void ConfigureMusic(GameManager manager)

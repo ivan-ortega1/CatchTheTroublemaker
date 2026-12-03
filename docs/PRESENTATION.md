@@ -20,35 +20,35 @@ Guions detallats a `README.md` i `docs/AI_PROCESS.md`.
 
 | Requisit | Solució |
 | --- | --- |
-| >1 jugador, màquines diferents | Clients Unity i navegadors connectats a un servidor Node |
-| Sala / master | Lobby + amfitrió que inicia |
+| >1 jugador, màquines diferents | Unity P2P a la LAN; navegadors connectats a un servidor Node |
+| Sala / master | Lobby P2P per codi (master només per iniciar) o lobby del servidor |
 | Mapa aleatori | PRNG amb llavor per sala + BFS |
-| Comunicació asíncrona | SSE + POST d'intenció |
-| Endpoint del guanyador | `GET /api/rooms/:code/result` |
+| Comunicació asíncrona | Unity: malla TCP lockstep; navegador: SSE + POST d'intenció |
+| Endpoint del guanyador | Navegador: `GET /api/rooms/:code/result`; Unity: resultat local idèntic a cada peer |
 | Estètica / usabilitat / accessibilitat | uGUI + canvas, CA/EN, tàctil, ARIA (web), contrast, formes |
 | Documentar el procés IA | `docs/AI_PROCESS.md` |
 | Git | Repositori amb *commits* per fases |
 
 ### 4. Arquitectura (1 min)
-- Dibuixar al quadre:
-  `Unity / Navegador → POST /input → Servidor (20 Hz) → Motor → snapshots SSE → Unity / Navegador`
-- **Servidor autoritatiu:** el client només envia intenció; no decideix res.
-- Motor pur (`engine.js`) → testejable sense HTTP.
-- **Client Unity:** `GameManager` a l'escena coordina `NetworkManager`, `UIManager`,
-  `BoardRenderer` i `PlayerController`. El món és 2D de veritat: mapa i actors són
-  `SpriteRenderer` i la càmera ortogràfica segueix el jugador. **Personatges = quadrats
-  de color** al menú, al lobby i al HUD (marc blanc per al jugador local).
-  `DownloadHandlerScript` llegeix el mateix flux SSE que `EventSource` al navegador.
+- Dibuixar al quadre dos camins separats:
+  - **Unity P2P:** `peers → UDP 3002 (descobriment) → malla TCP (intenció 20 Hz) → P2PEngine local → resultat idèntic`.
+  - **Navegador:** `POST /input → Servidor (20 Hz) → Motor → snapshots SSE → Navegador`.
+- **Unity P2P:** cada peer calcula monedes, captures i guanyador amb el mateix motor determinista; no hi ha servidor, ni camp d'URL, ni endpoint.
+- **Navegador:** el servidor és autoritatiu i el client només dibuixa snapshots.
+- Motor pur (`engine.js`) → testejable sense HTTP; `P2PEngine.cs` en reprodueix les regles.
+- **Client Unity:** `GameManager` a l'escena coordina `P2PGame`/`P2PTransport`/`P2PEngine`,
+  `UIManager`, `BoardRenderer` i `PlayerController`. El món és 2D de veritat: mapa i
+  actors són `SpriteRenderer` i la càmera ortogràfica segueix el jugador.
 
 ### 5. El joc en acció (demo, 3 min)
-1. `node server/index.js`.
-2. A Unity: obrir `SampleScene` i prémer Play. Al navegador: `http://localhost:3000`.
-3. Crear sala des d'Unity, copiar codi, unir-s'hi des del navegador (o una altra instància).
-4. Triar rols: un pare A i un entremaliat A. La resta són bots.
-5. Start → explicar HUD: monedes per família, temps, vides, esprint.
-6. Moure's amb WASD; demonstrar captura *correcta* i captura d'**altra família** (no fa res).
-7. Obrir `/api/rooms/<cod>/result` al final (o mostrar un resultat desat).
-- **Punt fort per a la defensa:** són clients diferents (Unity + web) jugant a la mateixa partida.
+1. Obrir `SampleScene` en dues instàncies de Unity i prémer Play (no cal servidor).
+2. En una, triar **P2P: MULTI**, crear sala i copiar el codi; a l'altra, unir-s'hi amb el codi.
+3. Triar rols: un pare A i un entremaliat A. La resta són bots.
+4. Start → explicar HUD: monedes per família, temps, vides, esprint.
+5. Moure's amb WASD; demostrar captura *correcta* i captura d'**altra família** (no fa res).
+6. Mostrar que el resultat apareix igual als dos peers, sense cap endpoint.
+7. Opcional: `node server/index.js` i obrir `http://localhost:3000` per mostrar el client navegador per separat.
+- **Punt fort per a la defensa:** Unity funciona sense servidor; el navegador conserva el mode servidor com a client alternatiu.
 
 ### 6. Equilibri (1,5 min) — el punt important
 - Problema: "només els teus pares poden caçar-te" afavoreix els nens.
@@ -78,6 +78,9 @@ Guions detallats a `README.md` i `docs/AI_PROCESS.md`.
 - **Cinquè prompt:** Solo o multiplayer dins del P2P → botó **P2P: SOLO / P2P: MULTI**;
   Solo = 1 humà + 5 bots sense xarxa; Multi = codi de 5 lletres i START bloquejat fins
   a 2 jugadors reals (els llocs lliures són bots).
+- **Sisè prompt:** treure el mètode antic per IP i deixar només P2P a Unity → s'han
+  eliminat camp d'URL, FIND LAN, TEST, selector de mode, transport HTTP/SSE i descobriment
+  de servidor; el servidor Node queda només per al client navegador.
 - No es va copiar la primera resposta: es van investigar SSE, BFS, PRNG i `node --test`.
 
 ### 9. Iteracions (1 min) — "què va fallar"
@@ -97,10 +100,10 @@ Guions detallats a `README.md` i `docs/AI_PROCESS.md`.
   motiu fins a 2 humans; Solo és un flux separat sense transport.
 
 ### 10. Verificació i lliçons (45 s)
-- **15/15 tests** (`npm test`): regles + API + presència sense SSE.
+- **38/38 tests** (`npm test`): regles + API + presència sense SSE.
 - Prova al navegador: sala, rol, start, moneda, captura, sense errors de consola.
 - Scripts Unity compilats amb 0 errors i importats per Unity 6; l'escena `SampleScene`
-  conté el `GameManager` amb els seus quatre fills i referències serialitzades.
+  conté el `GameManager` amb `UI`, `World` i `Input` i referències serialitzades.
 - Lliçó: preguntar abans, separar motor de transport, provar l'equilibri, documentar sobre la marxa, fer servir Git.
 
 ### Preguntes probables
@@ -109,7 +112,7 @@ Guions detallats a `README.md` i `docs/AI_PROCESS.md`.
 - *Es pot falsejar la victòria des del client?* → al mode servidor no (el motor del
   servidor decideix); al mode P2P tots els peers calculen el mateix resultat amb el
   mateix motor determinista, sense endpoint.
-- *On es desa la partida?* → `data/matches.jsonl`; opcional, no obligatori a l'enunciat.
-- *Per què Unity i Node alhora?* → Unity és el client que demanava l'usuari; Node conserva l'endpoint, l'asíncron i el jugable entre màquines.
+- *On es desa la partida?* → el navegador escriu `data/matches.jsonl`; el P2P no desa partides.
+- *Per què Unity i Node alhora?* → Unity és el client P2P que demanava l'usuari; Node es conserva per al client navegador i el seu endpoint.
 - *Cal importar sprites?* → no: monedes, parets, mapa i formes es generen amb `Texture2D` en temps d'execució.
-- *Com es reconnecta a Unity?* → codi i `playerId` es desen a `PlayerPrefs`; en rellegir l'escena es rejoin la partida.
+- *Com es reconnecta a Unity?* → en P2P es torna a unir amb el mateix codi de sala; no es desa cap sessió de servidor.
