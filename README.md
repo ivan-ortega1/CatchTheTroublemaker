@@ -66,7 +66,8 @@ On a troublemaker win it is the line of the kid who actually reached 50 coins
 before the match ended (`DIA_Troublemakerdefeat`, also used at timeout). The engine
 marks that speaker as `dialogueId` / `dialogueRole` in the result, so server, P2P Solo,
 P2P Multi and browser all agree. The role slot picks the family (`A` → `families[0]`,
-`B` → `families[1]`), and the clip is attributed on screen with the speaker's portrait.
+`B` → `families[1]`); the line plays as audio only, without a separate on-screen
+character caption.
 In Unity run **Tools > Catch the Troublemaker > Rebuild Dialogue Catalog** once to copy
 the eight clips (`.mp3` and `.wav`) into `Assets/Resources/CTTAudio/`; the browser reads
 them from `/dialogue/...` and offers a replay button in case autoplay is blocked.

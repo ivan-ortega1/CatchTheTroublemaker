@@ -81,8 +81,6 @@ namespace CatchTheTroublemaker
         private Text spectatorHint;
         private float lastGhostIn;
         private RectTransform touchPad, sprintButtonRect, freezeButtonRect;
-        private Image resultSpeakerIcon;
-        private Text resultSpeakerLabel;
         private Text homeModeCaption, createLabel, p2pKindLabel;
         private Button createButton, p2pKindButton, joinButton, freezeButton;
         private InputField nameField, joinField;
@@ -271,22 +269,22 @@ namespace CatchTheTroublemaker
             FamilyRibbon(card, 1120);
             bool ca = game != null && game.Catalan;
 
-            lobbyCodeCaption = CttUi.Label(At(card, "Title", 1000, 36, 32), "Text",
+            lobbyCodeCaption = CttUi.Label(At(card, "Title", 1000, 32, 34), "Text",
                 CTTConfig.Tr("roomCode", ca), 34, CttUi.Accent);
-            lobbyCode = CttUi.Label(At(card, "Code", 1000, 84, 72), "Text", "", 60, Color.white);
-            lobbyPlayers = CttUi.Label(At(card, "Players", 1000, 28, 164), "Text", "", 24, CttUi.Muted);
-            lobbyNames = CttUi.Label(At(card, "PlayerNames", 1000, 48, 196), "Text", "", 20, CttUi.Accent);
+            lobbyCode = CttUi.Label(At(card, "Code", 1000, 80, 96), "Text", "", 60, Color.white);
+            lobbyPlayers = CttUi.Label(At(card, "Players", 1000, 26, 158), "Text", "", 24, CttUi.Muted);
+            lobbyNames = CttUi.Label(At(card, "PlayerNames", 1000, 48, 200), "Text", "", 20, CttUi.Accent);
             lobbyNames.resizeTextForBestFit = true;
             lobbyNames.resizeTextMinSize = 12;
             lobbyNames.resizeTextMaxSize = 20;
-            lobbyHint = CttUi.Label(At(card, "LobbyHint", 1000, 26, 248), "Text", "", 18, CttUi.Danger);
-            familyCaption = CttUi.Label(At(card, "FamiliesCaption", 1000, 34, 280), "Text",
+            lobbyHint = CttUi.Label(At(card, "LobbyHint", 1000, 26, 250), "Text", "", 18, CttUi.Danger);
+            familyCaption = CttUi.Label(At(card, "FamiliesCaption", 1000, 32, 288), "Text",
                 CTTConfig.Tr("chooseFamilies", ca), 22, CttUi.Muted);
-            familyHint = CttUi.Label(At(card, "FamiliesHint", 1000, 22, 316), "Text",
+            familyHint = CttUi.Label(At(card, "FamiliesHint", 1000, 20, 322), "Text",
                 CTTConfig.Tr("familyHint", ca), 15, CttUi.Muted);
             BuildFamilyCards(card);
 
-            CttUi.Label(At(card, "RolesCaption", 1000, 32, 458), "Text",
+            CttUi.Label(At(card, "RolesCaption", 1000, 30, 484), "Text",
                 CTTConfig.Tr("chooseRole", ca), 20, CttUi.Muted);
 
             // Each role card shows the actual character art of its family.
@@ -294,7 +292,7 @@ namespace CatchTheTroublemaker
             {
                 string role = CTTConfig.RoleOrder[i];
                 float x = (i % 3 - 1) * 360f;
-                float y = 504f + (i / 3) * 100f;
+                float y = 554f + (i / 3) * 100f;
                 Button button = CttUi.Button(card, "Role_" + role, "", CttUi.Panel,
                     () => RoleRequested?.Invoke(role),
                     new Vector2(0.5f, 1f), new Vector2(340, 92), new Vector2(x, -y), 20);
@@ -319,10 +317,10 @@ namespace CatchTheTroublemaker
 
             startButton = CttUi.Button(card, "Start", CTTConfig.Tr("start", ca), CttUi.Accent,
                 () => StartRequested?.Invoke(),
-                new Vector2(0.5f, 1f), new Vector2(700, 60), new Vector2(0, -706), 28);
+                new Vector2(0.5f, 1f), new Vector2(700, 56), new Vector2(0, -748), 28);
             CttUi.Button(card, "Leave", CTTConfig.Tr("leave", ca), CttUi.Panel,
                 () => LeaveRequested?.Invoke(),
-                new Vector2(0.5f, 1f), new Vector2(300, 40), new Vector2(0, -776), 20);
+                new Vector2(0.5f, 1f), new Vector2(300, 40), new Vector2(0, -812), 20);
         }
 
         /// <summary>Four family cards, each showing the troublemaker + father + mother sprites.</summary>
@@ -354,7 +352,7 @@ namespace CatchTheTroublemaker
 
                 Button button = CttUi.Button(card, "Family_" + id, "", CttUi.Panel,
                     () => FamilyRequested?.Invoke(id),
-                    new Vector2(0.5f, 1f), new Vector2(250, 110), new Vector2(x, -342), 18);
+                    new Vector2(0.5f, 1f), new Vector2(250, 110), new Vector2(x, -402), 18);
                 familyButtons.Add(button);
                 familyIds.Add(id);
                 CttUi.Icon(button.transform, "FamilyAccent", CTTConfig.FamilyColor(id),
@@ -517,29 +515,22 @@ namespace CatchTheTroublemaker
             bool ca = game != null && game.Catalan;
 
             CttUi.Label(At(card, "Over", 1000, 50, 36), "Text", CTTConfig.Tr("gameOver", ca), 34, CttUi.Muted);
-            resultTitle = CttUi.Label(At(card, "Title", 1000, 80, 100), "Text", "", 56, CttUi.Accent);
-            resultReason = CttUi.Label(At(card, "Reason", 1000, 52, 186), "Text", "", 28, CttUi.Muted);
+            resultTitle = CttUi.Label(At(card, "Title", 1000, 80, 108), "Text", "", 56, CttUi.Accent);
+            resultReason = CttUi.Label(At(card, "Reason", 1000, 44, 184), "Text", "", 28, CttUi.Muted);
             resultReason.resizeTextForBestFit = true;
             resultReason.resizeTextMinSize = 18;
             resultReason.resizeTextMaxSize = 28;
-            resultStats = CttUi.Label(At(card, "Stats", 980, 270, 246), "Text", "", 24, Color.white, TextAnchor.UpperCenter);
+            resultStats = CttUi.Label(At(card, "Stats", 980, 320, 380), "Text", "", 24, Color.white, TextAnchor.UpperCenter);
             resultStats.resizeTextForBestFit = true;
             resultStats.resizeTextMinSize = 16;
             resultStats.resizeTextMaxSize = 24;
 
-            // The voice line is attributed to the troublemaker who "said" it.
-            RectTransform speaker = At(card, "ResultSpeaker", 980, 76, 522);
-            resultSpeakerIcon = CttUi.SpriteImage(speaker, "Speaker", null, new Vector2(48, 62),
-                new Vector2(0f, 0.5f), new Vector2(46, 0), CttUi.Muted);
-            resultSpeakerLabel = CttUi.LabelAt(speaker, "SpeakerLabel", "", 24, CttUi.Accent2,
-                new Vector2(0f, 0.5f), new Vector2(850, 90), new Vector2(470, 0), TextAnchor.MiddleLeft);
-
             CttUi.Button(card, "Again", CTTConfig.Tr("playAgain", ca), CttUi.Accent,
                 () => RematchRequested?.Invoke(),
-                new Vector2(0.5f, 1f), new Vector2(700, 66), new Vector2(0, -608), 32);
+                new Vector2(0.5f, 1f), new Vector2(700, 66), new Vector2(0, -604), 32);
             CttUi.Button(card, "Home", CTTConfig.Tr("backHome", ca), CttUi.Panel,
                 () => LeaveRequested?.Invoke(),
-                new Vector2(0.5f, 1f), new Vector2(400, 56), new Vector2(0, -694), 24);
+                new Vector2(0.5f, 1f), new Vector2(400, 56), new Vector2(0, -690), 24);
         }
 
         private void BuildPause()
@@ -878,17 +869,9 @@ namespace CatchTheTroublemaker
                 ? CTTConfig.Tr("kidsWin", ca) : CTTConfig.Tr("parentsWin", ca);
             resultReason.text = result == null ? "" : ReasonText(result.reason, ca);
 
-            string role = CTTDialogue.RoleForResult(result);
-            bool voiceVictory = result != null && result.winnerTeam == "troublemakers";
-            CttUi.SetSprite(resultSpeakerIcon,
-                CTTCharacterCatalog.SpriteForRole(lastFamilies, role), CttUi.Muted);
-            resultSpeakerLabel.text = result == null ? "" :
-                CTTConfig.Tr("resultVoice", ca) + ": " + CTTConfig.RoleName(role, ca) +
-                " - " + CTTConfig.Tr(voiceVictory ? "voiceVictory" : "voiceDefeat", ca);
-
             var sb = new System.Text.StringBuilder();
             if (result == null) { resultStats.text = ""; return; }
-            sb.Append(CTTConfig.Tr("duration", ca)).Append(": ").Append(result.durationMs / 1000).Append("s\n");
+            sb.Append(CTTConfig.Tr("duration", ca)).Append(": ").Append(result.durationMs / 1000).Append("s\n\n");
             if (result.stats != null)
             {
                 sb.Append(CTTConfig.Tr("catches", ca)).Append(": ").Append(result.stats.catches).Append("    ")

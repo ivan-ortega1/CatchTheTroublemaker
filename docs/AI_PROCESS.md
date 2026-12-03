@@ -513,8 +513,9 @@ visibles no es toquen.
   GUID nous; els originals no es modifiquen. `CttSfx` té una `AudioSource` independent
   per al diàleg, i `GameManager` ho reprodueix **un sol cop per partida** (clau
   `finishedAt|equip|id|rol`) perquè SSE, *polling* i l'endpoint poden lliurar el mateix
-  resultat. `UIManager.ShowResult()` afegeix la imatge del nen i el rètol
-  «CHARACTER LINE / MISSATGE DEL PERSONATGE» amb victory/defeat en CA/EN.
+  resultat. `UIManager.ShowResult()` reprodueix només l'àudio: el rètol
+  «CHARACTER LINE / MISSATGE DEL PERSONATGE» es va retirar per deixar espai a les
+  estadístiques i la classificació.
 - **Navegador:** `/api/config` inclou les URLs `dialogue.victory` / `dialogue.defeat`
   per targeta, i el servidor serveix `/dialogue/...` des de `Assets/Audio/Dialogue`
   amb MIME `audio/mpeg` o `audio/wav`. `showResult()` crea un `Audio` amb la línia
@@ -987,3 +988,36 @@ client navegador de `public/` encara el necessita, però Unity no hi connecta.
 - `node --check public/app.js` i `node --check server/index.js`: correctes.
 - `git diff --check`: sense problemes d'espaiat. Cap *push*; només commits
   locals.
+
+## 25. Ajustos de la sala d'espera i dels resultats
+
+> "In the waiting lobby, the 'Choose the two families' and the text below it is
+> overlapping with the family select buttons ... And in the results screen, remove
+> the 'character line: troublemaker X - X' and fix the text ..."
+
+### Decisió
+
+Els textos de la sala no tenien prou marge vertical: els rètols de famílies
+trepitjaven les targetes i el codi gran de la sala quedava massa a prop del
+comptador de jugadors. Es redistribueix tota la columna amb separacions explícites.
+A la pantalla de resultats s'elimina el rètol «CHARACTER LINE» (el so del
+personatge es continua reproduint) i es dona una caixa pròpia a les estadístiques
+perquè títol, motiu i classificació no es toquin.
+
+### Canvis
+
+- Sala: codi, comptador, noms, avís, rètol de famílies, pista, targetes, rètol de
+  rols, les dues files de rols i START/LEAVE se separen entre 6 i 20 px; les
+  targetes de família baixen a `y = 402` i les files de rols a `y = 554/654`.
+- Resultats: `GAME OVER`, títol, motiu i estadístiques ocupen franges distintes;
+  la llista de jugadors comença més avall. La durada i la línia
+  captures/monedes/confiscades se separen amb una línia en blanc.
+- S'eliminen `resultSpeakerIcon`, `resultSpeakerLabel` i les claus
+  `resultVoice`, `voiceVictory` i `voiceDefeat`; el diàleg continua sonant.
+- README i aquest registre s'actualitzen perquè ningú esperi el rètol del personatge.
+
+### Verificació
+
+- Roslyn d'Unity 6: **0 errors**.
+- `npm test`: **38/38**.
+- `git diff --check`: net; commit local sense *push*.
