@@ -465,6 +465,10 @@ namespace CatchTheTroublemaker
             sprint.gameObject.AddComponent<Image>().color = CttUi.Accent2;
             var hold = sprint.gameObject.AddComponent<CttHoldButton>();
             hold.Setup(pressed => TouchSprint = pressed);
+            var sprintShadow = sprint.gameObject.AddComponent<Shadow>();
+            sprintShadow.effectColor = new Color(0f, 0f, 0f, 0.28f);
+            sprintShadow.effectDistance = new Vector2(2f, -2f);
+            CttUiMotion.Attach(sprint.gameObject);
             CttUi.Label(sprint, "Caption", CTTConfig.Tr("sprint", game != null && game.Catalan),
                 28, CttUi.Background);
 
@@ -567,11 +571,19 @@ namespace CatchTheTroublemaker
             if (toastHolder != null)
                 toastHolder.anchoredPosition = new Vector2(0,
                     target == GamePhase.Playing ? -182 : -28);
-            homePanel.gameObject.SetActive(target == GamePhase.Home);
-            lobbyPanel.gameObject.SetActive(target == GamePhase.Lobby);
-            hudPanel.gameObject.SetActive(target == GamePhase.Playing);
-            resultPanel.gameObject.SetActive(target == GamePhase.Result);
+            bool home = target == GamePhase.Home;
+            bool lobby = target == GamePhase.Lobby;
+            bool hud = target == GamePhase.Playing;
+            bool result = target == GamePhase.Result;
+            homePanel.gameObject.SetActive(home);
+            lobbyPanel.gameObject.SetActive(lobby);
+            hudPanel.gameObject.SetActive(hud);
+            resultPanel.gameObject.SetActive(result);
             if (pausePanel != null) pausePanel.gameObject.SetActive(false);
+            if (home) AnimateScreen(homePanel, 24f);
+            if (lobby) AnimateScreen(lobbyPanel, 24f);
+            if (result) AnimateScreen(resultPanel, 24f);
+            if (hud) AnimateHud();
             if (target != GamePhase.Playing)
             {
                 TouchSprint = false;
@@ -586,15 +598,29 @@ namespace CatchTheTroublemaker
             Toast("");
         }
 
+        private static void AnimateScreen(RectTransform panel, float slide)
+        {
+            if (panel == null) return;
+            CttUiTransition.PlayIn(panel.gameObject, slide, 0f);
+        }
+
+        private void AnimateHud()
+        {
+            if (hudPanel == null) return;
+            CttUiTransition.PlayIn(hudPanel.gameObject, 12f, 0f);
+        }
+
         /// <summary>Shows the in-match Escape menu above the HUD and drops held touch input.</summary>
         public void SetPauseVisible(bool visible)
         {
             EnsureBuilt();
             if (pausePanel == null) return;
+            bool wasVisible = pausePanel.gameObject.activeSelf;
             pausePanel.gameObject.SetActive(visible);
             if (visible)
             {
                 TouchSprint = false;
+                if (!wasVisible) AnimateScreen(pausePanel, 18f);
             }
         }
 

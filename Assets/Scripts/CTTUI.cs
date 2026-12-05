@@ -124,6 +124,7 @@ namespace CatchTheTroublemaker
             colors.highlightedColor = Color.Lerp(color, Color.white, 0.25f);
             colors.pressedColor = Color.Lerp(color, Color.black, 0.2f);
             colors.disabledColor = new Color(0.35f, 0.38f, 0.5f, 0.8f);
+            colors.fadeDuration = 0.08f;
             button.colors = colors;
 
             // Shared UI feedback for every button built by the UI factory.
@@ -131,6 +132,11 @@ namespace CatchTheTroublemaker
             enter.callback.AddListener(_ => { if (button.interactable) CttSfx.Instance?.PlayHover(); });
             var trigger = rt.gameObject.AddComponent<EventTrigger>();
             trigger.triggers.Add(enter);
+
+            var shadow = rt.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.28f);
+            shadow.effectDistance = new Vector2(2f, -2f);
+            CttUiMotion.Attach(rt.gameObject);
 
             button.onClick.AddListener(() => CttSfx.Instance?.PlayPress());
             if (onClick != null) button.onClick.AddListener(() => onClick());

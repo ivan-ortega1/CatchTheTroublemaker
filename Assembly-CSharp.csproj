@@ -79,6 +79,8 @@
     <Compile Include="Assets\Scripts\GameManager.cs" />
     <Compile Include="Assets\Scripts\CTTConfig.cs" />
     <Compile Include="Assets\Scripts\CTTUI.cs" />
+    <Compile Include="Assets\Scripts\CttUiMotion.cs" />
+    <Compile Include="Assets\Scripts\CttUiTransition.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="UnityEngine">
