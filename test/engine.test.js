@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  Match, generateMap, firstStep, isWall, moveWithCollision, rayClear,
+  Match, buildSpawns, generateMap, firstStep, isWall, moveWithCollision, rayClear,
 } from '../server/engine.js';
 import { CONFIG, ROLE_ORDER } from '../server/config.js';
 
@@ -27,6 +27,40 @@ test('map generation is deterministic per seed and has solid borders', () => {
     assert.equal(isWall(a, a.cols - 1, y), true);
   }
   assert.ok(a.reachable.some((v) => v === 1), 'there must be reachable free tiles');
+});
+
+test('each match shuffles distinct spawns and keeps kids away from their parents', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const map = generateMap(seed);
+    const spawns = buildSpawns(seed, map);
+    const points = ROLE_ORDER.map((role) => spawns[role]);
+
+    const keys = new Set(points.map((p) => `${p.x},${p.y}`));
+    assert.equal(keys.size, ROLE_ORDER.length, 'every role needs its own tile');
+
+    for (const p of points) {
+      const c = Math.floor(p.x);
+      const r = Math.floor(p.y);
+      assert.equal(isWall(map, c, r), false, 'spawns must be on open tiles');
+      assert.equal(map.reachable[r * map.cols + c], 1, 'spawns must be reachable');
+    }
+
+    for (let i = 0; i < points.length; i++) {
+      for (let j = i + 1; j < points.length; j++) {
+        const gap = Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y);
+        assert.ok(gap >= 4, 'spawns must not clump together');
+      }
+    }
+
+    const nearestParent = (kid, a, b) => Math.min(
+      Math.hypot(kid.x - a.x, kid.y - a.y),
+      Math.hypot(kid.x - b.x, kid.y - b.y),
+    );
+    assert.ok(nearestParent(spawns.troublemakerA, spawns.fatherA, spawns.motherA) >= 8,
+      'troublemakerA must start away from its own parents');
+    assert.ok(nearestParent(spawns.troublemakerB, spawns.fatherB, spawns.motherB) >= 8,
+      'troublemakerB must start away from its own parents');
+  }
 });
 
 test('firstStep walks around walls instead of into them', () => {

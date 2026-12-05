@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using UnityEngine;
 
@@ -9,7 +10,7 @@ namespace CatchTheTroublemaker
     /// Hostless game session. Peers discover each other on the LAN, form a room by
     /// code, agree on a seed and player list without any central authority, and then
     /// run the same deterministic P2PMatch in lockstep. The winner is computed
-    /// locally by every peer — there is no server and no winner endpoint.
+    /// locally by every peer  -  there is no server and no winner endpoint.
     /// </summary>
     public class P2PGame : MonoBehaviour
     {
@@ -105,7 +106,7 @@ namespace CatchTheTroublemaker
 
         /// <summary>
         /// Local-only session: one human (the chosen role) plus five bots. No transport,
-        /// no code, no messages — the same P2PMatch is ticked directly from Update().
+        /// no code, no messages  -  the same P2PMatch is ticked directly from Update().
         /// </summary>
         public void CreateSolo(string name)
         {
@@ -217,25 +218,25 @@ namespace CatchTheTroublemaker
             PeerInfo me;
             if (!peers.TryGetValue(PlayerId, out me)) return;
 
-            bool catalan = GameManager.Instance != null && GameManager.Instance.Catalan;
+            string lang = GameManager.Instance != null ? GameManager.Instance.Language : "en";
             if (!soloSession && peers.Count < CTTConfig.P2pMinRealPlayers)
             {
-                Error?.Invoke(CTTConfig.Tr("needTwo", catalan));
+                Error?.Invoke(CTTConfig.Tr("needTwo", lang));
                 return;
             }
             if (!soloSession && !IsHost)
             {
-                Error?.Invoke(CTTConfig.Tr("onlyHost", catalan));
+                Error?.Invoke(CTTConfig.Tr("onlyHost", lang));
                 return;
             }
             if (!AllRolesChosen)
             {
-                Error?.Invoke(CTTConfig.Tr("needRoles", catalan));
+                Error?.Invoke(CTTConfig.Tr("needRoles", lang));
                 return;
             }
             if (FamilyCount != 2)
             {
-                Error?.Invoke(CTTConfig.Tr("needFamilies", catalan));
+                Error?.Invoke(CTTConfig.Tr("needFamilies", lang));
                 return;
             }
 
@@ -251,7 +252,7 @@ namespace CatchTheTroublemaker
                 startAt = Time.unscaledTime;
                 return;
             }
-            transport.Broadcast(new P2PMessage { t = "ready", seed = me.seed, name = me.name });
+            transport.Broadcast(new P2PMessage { t = "ready", seed = SeedText(me.seed), name = me.name });
             TryAllReady();
         }
 
@@ -399,7 +400,7 @@ namespace CatchTheTroublemaker
 
                 case "ready":
                     peer.name = msg.name;
-                    peer.seed = msg.seed;
+                    peer.seed = ParseSeed(msg.seed);
                     peer.ready = true;
                     // One player pressing START is enough: the other peers answer with
                     // their own ready seed, so everybody reaches the same agreement.
@@ -412,7 +413,7 @@ namespace CatchTheTroublemaker
                         mine.seed = RandomSeed();
                         transport.Broadcast(new P2PMessage
                         {
-                            t = "ready", seed = mine.seed, name = mine.name,
+                            t = "ready", seed = SeedText(mine.seed), name = mine.name,
                         });
                     }
                     TryAllReady();
@@ -625,7 +626,7 @@ namespace CatchTheTroublemaker
             startSeed = seed;
             startHumans = EncodeHumans(AssignRoles());
             startFrom = transport.PeerId;
-            transport.Broadcast(new P2PMessage { t = "start", seed = seed, claims = startHumans });
+            transport.Broadcast(new P2PMessage { t = "start", seed = SeedText(seed), claims = startHumans });
         }
 
         private void AcceptStart(P2PMessage msg)
@@ -642,7 +643,7 @@ namespace CatchTheTroublemaker
                 || string.CompareOrdinal(msg.id, startFrom) < 0)
             {
                 startFrom = msg.id;
-                startSeed = msg.seed;
+                startSeed = ParseSeed(msg.seed);
                 startHumans = msg.claims;
             }
         }
@@ -809,8 +810,9 @@ namespace CatchTheTroublemaker
                     color = CTTConfig.ColorOf(role, false).ToString(),
                     name = new CTTLocalizedName
                     {
-                        en = CTTConfig.RoleName(role, false),
-                        ca = CTTConfig.RoleName(role, true),
+                        en = CTTConfig.RoleName(role, "en"),
+                        ca = CTTConfig.RoleName(role, "ca"),
+                        es = CTTConfig.RoleName(role, "es"),
                     },
                     takenBy = takenBy,
                 });
@@ -950,6 +952,15 @@ namespace CatchTheTroublemaker
                 result.Add(evt);
             }
             return result.ToArray();
+        }
+
+        private static string SeedText(uint seed) => seed.ToString(CultureInfo.InvariantCulture);
+
+        private static uint ParseSeed(string text)
+        {
+            uint value;
+            return uint.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value)
+                ? value : 0u;
         }
 
         private uint RandomSeed()

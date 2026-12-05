@@ -11,7 +11,7 @@ namespace CatchTheTroublemaker
     /// Central scene controller. It owns the hostless match session and coordinates
     /// the P2P, UI, world and input managers. Every peer runs the same deterministic
     /// rules locally, so no server decides the winner.
-    /// Add it to a GameObject in the scene — no runtime bootstrap is involved.
+    /// Add it to a GameObject in the scene  -  no runtime bootstrap is involved.
     /// </summary>
     public class GameManager : MonoBehaviour
     {
@@ -23,8 +23,10 @@ namespace CatchTheTroublemaker
         public PlayerController playerInput;
         public CTTCharacterCatalog characterCatalog;
 
-        private const string LangKey = "ctt_catalan";
+        private const string LangKey = "ctt_lang";
+        private const string LangLegacyKey = "ctt_catalan";
         private const string ContrastKey = "ctt_contrast";
+        private const string FamilyKey = "ctt_p2p_families";
 
         [Header("Music (wired in the Inspector)")]
         public AudioSource menuMusic;
@@ -40,8 +42,9 @@ namespace CatchTheTroublemaker
         public GamePhase Phase { get; private set; }
         public string RoomCode { get; private set; }
         public string PlayerId { get; private set; }
-        public bool Catalan { get; private set; }
         public bool HighContrast { get; private set; }
+        public string Language { get; private set; }
+        public string[] SelectedFamilies { get; private set; }
         public CTTLobby Lobby { get; private set; }
         public CTTState State { get; private set; }
         public CTTResult Result { get; private set; }
@@ -109,7 +112,10 @@ namespace CatchTheTroublemaker
                 return;
             }
 
-            Catalan = PlayerPrefs.GetInt(LangKey, 0) == 1;
+            string savedLang = PlayerPrefs.GetString(LangKey, "");
+            if (string.IsNullOrEmpty(savedLang))
+                savedLang = PlayerPrefs.GetInt(LangLegacyKey, 0) == 1 ? "ca" : "en";
+            Language = savedLang == "ca" || savedLang == "es" ? savedLang : "en";
             HighContrast = PlayerPrefs.GetInt(ContrastKey, 0) == 1;
             if (characterCatalog == null) characterCatalog = CTTCharacterCatalog.Current;
 
@@ -278,7 +284,7 @@ namespace CatchTheTroublemaker
             string code = (roomCode ?? "").Trim().ToUpperInvariant();
             if (code.Length != 5)
             {
-                ui.Toast(CTTConfig.Tr("invalidCode", Catalan));
+                ui.Toast(CTTConfig.Tr("invalidCode", Language));
                 return;
             }
 
@@ -446,7 +452,7 @@ namespace CatchTheTroublemaker
                         {
                             string mealKey = evt.killed ? "mealVenenousOut"
                                 : evt.venenous ? "mealVenenousPickup" : "mealPickup";
-                            ui.Toast(CTTConfig.Tr(mealKey, Catalan));
+                            ui.Toast(CTTConfig.Tr(mealKey, Language));
                         }
                     }
                 }
@@ -553,7 +559,7 @@ namespace CatchTheTroublemaker
         {
             if (Phase != GamePhase.Home)
             {
-                ui.Toast(CTTConfig.Tr("backHome", Catalan));
+                ui.Toast(CTTConfig.Tr("backHome", Language));
                 return;
             }
             if (p2p != null && p2p.IsActive) p2p.Leave();
@@ -562,10 +568,11 @@ namespace CatchTheTroublemaker
 
         private void ToggleLanguage()
         {
-            Catalan = !Catalan;
-            PlayerPrefs.SetInt(LangKey, Catalan ? 1 : 0);
+            Language = Language == "en" ? "es" : Language == "es" ? "ca" : "en";
+            PlayerPrefs.SetString(LangKey, Language);
+            PlayerPrefs.SetInt(LangLegacyKey, Language == "ca" ? 1 : 0);
             PlayerPrefs.Save();
-            ui.Refresh(Catalan, HighContrast, State, Lobby, Result, PlayerId, Phase, paused);
+            ui.Refresh(Language, HighContrast, State, Lobby, Result, PlayerId, Phase, paused);
         }
 
         private void ToggleContrast()
@@ -574,7 +581,7 @@ namespace CatchTheTroublemaker
             PlayerPrefs.SetInt(ContrastKey, HighContrast ? 1 : 0);
             PlayerPrefs.Save();
             board.SetHighContrast(HighContrast);
-            ui.Refresh(Catalan, HighContrast, State, Lobby, Result, PlayerId, Phase, paused);
+            ui.Refresh(Language, HighContrast, State, Lobby, Result, PlayerId, Phase, paused);
         }
 
         private static string Sanitize(string value)

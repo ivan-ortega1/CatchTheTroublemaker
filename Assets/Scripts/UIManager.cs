@@ -57,18 +57,18 @@ namespace CatchTheTroublemaker
         private void RefreshHomeMode(bool showHint = false)
         {
             EnsureBuilt();
-            bool ca = game != null && game.Catalan;
+            string lang = game != null ? game.Language : "en";
             if (homeModeCaption != null)
-                homeModeCaption.text = CTTConfig.Tr(P2pSolo ? "p2pSoloCaption" : "p2pMultiCaption", ca);
+                homeModeCaption.text = CTTConfig.Tr(P2pSolo ? "p2pSoloCaption" : "p2pMultiCaption", lang);
             if (createLabel != null)
-                createLabel.text = CTTConfig.Tr(P2pSolo ? "playSolo" : "createP2p", ca);
+                createLabel.text = CTTConfig.Tr(P2pSolo ? "playSolo" : "createP2p", lang);
             if (p2pKindLabel != null)
-                p2pKindLabel.text = CTTConfig.Tr(P2pSolo ? "kindSolo" : "kindMulti", ca);
+                p2pKindLabel.text = CTTConfig.Tr(P2pSolo ? "kindSolo" : "kindMulti", lang);
             if (p2pKindButton != null) p2pKindButton.gameObject.SetActive(true);
             if (joinField != null) joinField.gameObject.SetActive(!P2pSolo);
             if (joinButton != null) joinButton.gameObject.SetActive(!P2pSolo);
             if (showHint)
-                Toast(CTTConfig.Tr(P2pSolo ? "p2pSoloHint" : "p2pMultiHint", ca));
+                Toast(CTTConfig.Tr(P2pSolo ? "p2pSoloHint" : "p2pMultiHint", lang));
         }
 
         private GameManager game;
@@ -111,8 +111,8 @@ namespace CatchTheTroublemaker
             // GameManager.Awake() may run before this component's Awake() when the
             // managers live on separate scene objects, so never assume Build() ran.
             EnsureBuilt();
-            if (game.Catalan || game.HighContrast)
-                Refresh(game.Catalan, game.HighContrast, null, null, null, null, GamePhase.Home);
+            if (game.Language != "en" || game.HighContrast)
+                Refresh(game.Language, game.HighContrast, null, null, null, null, GamePhase.Home);
         }
 
         private void EnsureBuilt()
@@ -151,11 +151,11 @@ namespace CatchTheTroublemaker
 
             // These overlay controls are added last so they stay above the full-screen
             // phase panels (a sibling added later is drawn on top in uGUI).
-            bool ca = game != null && game.Catalan;
-            CttUi.Button(canvas.transform, "Language", CTTConfig.Tr("lang", ca), CttUi.Panel,
+            string lang = game != null ? game.Language : "en";
+            CttUi.Button(canvas.transform, "Language", CTTConfig.Tr("lang", lang), CttUi.Panel,
                 () => LanguageToggled?.Invoke(),
                 new Vector2(1f, 1f), new Vector2(170, 54), new Vector2(-210, -44), 24);
-            CttUi.Button(canvas.transform, "Contrast", CTTConfig.Tr("contrast", ca), CttUi.Panel,
+            CttUi.Button(canvas.transform, "Contrast", CTTConfig.Tr("contrast", lang), CttUi.Panel,
                 () => ContrastToggled?.Invoke(),
                 new Vector2(1f, 1f), new Vector2(230, 54), new Vector2(-430, -44), 22);
 
@@ -211,10 +211,10 @@ namespace CatchTheTroublemaker
             homePanel = Card("HomePanel");
             RectTransform card = CardInner(homePanel, 1040, 900);
             FamilyRibbon(card, 1040);
-            bool ca = game != null && game.Catalan;
+            string lang = game != null ? game.Language : "en";
 
-            CttUi.Label(At(card, "Title", 1000, 84, 46), "Text", CTTConfig.Tr("title", ca), 58, CttUi.Accent);
-            CttUi.Label(At(card, "Tagline", 1000, 54, 118), "Text", CTTConfig.Tr("tagline", ca), 28, CttUi.Muted);
+            CttUi.Label(At(card, "Title", 1000, 84, 46), "Text", CTTConfig.Tr("title", lang), 58, CttUi.Accent);
+            CttUi.Label(At(card, "Tagline", 1000, 54, 118), "Text", CTTConfig.Tr("tagline", lang), 28, CttUi.Muted);
 
             // The six characters use the art of the selected families (defaults
             // before a room chooses a pair).
@@ -232,30 +232,30 @@ namespace CatchTheTroublemaker
                     new Vector2(0.5f, 0.5f), new Vector2(110, 26), new Vector2(x, -30));
             }
 
-            CttUi.Label(At(card, "NameCaption", 900, 36, 250), "Text", CTTConfig.Tr("name", ca), 24,
+            CttUi.Label(At(card, "NameCaption", 900, 36, 250), "Text", CTTConfig.Tr("name", lang), 24,
                 CttUi.Muted, TextAnchor.MiddleLeft);
             nameField = CttUi.Field(card, "Name", "Marta", PlayerPrefs.GetString(CTTConfig.NamePrefKey, ""),
                 new Vector2(0.5f, 1f), new Vector2(900, 60), new Vector2(0, -306));
 
             homeModeCaption = CttUi.Label(At(card, "ModeCaption", 900, 32, 362), "Text",
-                CTTConfig.Tr("p2pMultiCaption", ca), 22, CttUi.Muted, TextAnchor.MiddleLeft);
+                CTTConfig.Tr("p2pMultiCaption", lang), 22, CttUi.Muted, TextAnchor.MiddleLeft);
             p2pKindButton = CttUi.Button(card, "P2pKind", "", CttUi.Accent2,
                 () => P2pKindToggled?.Invoke(),
                 new Vector2(0.5f, 1f), new Vector2(250, 56), new Vector2(0, -412), 16);
             p2pKindLabel = p2pKindButton.GetComponentInChildren<Text>();
 
-            createButton = CttUi.Button(card, "Create", CTTConfig.Tr("createP2p", ca), CttUi.Accent,
+            createButton = CttUi.Button(card, "Create", CTTConfig.Tr("createP2p", lang), CttUi.Accent,
                 () => CreateRequested?.Invoke(nameField.text),
                 new Vector2(0.5f, 1f), new Vector2(900, 72), new Vector2(0, -500));
             createLabel = createButton.GetComponentInChildren<Text>();
 
             joinField = CttUi.Field(card, "JoinCode", "FQJFD", "",
                 new Vector2(0.5f, 1f), new Vector2(560, 60), new Vector2(-170, -590));
-            joinButton = CttUi.Button(card, "Join", CTTConfig.Tr("join", ca), CttUi.Accent2,
+            joinButton = CttUi.Button(card, "Join", CTTConfig.Tr("join", lang), CttUi.Accent2,
                 () => JoinRequested?.Invoke(joinField.text.Trim().ToUpperInvariant()),
                 new Vector2(0.5f, 1f), new Vector2(300, 60), new Vector2(320, -590), 26);
 
-            CttUi.Label(At(card, "Rules", 960, 136, 700), "Text", CTTConfig.Tr("rules", ca), 22, CttUi.Muted);
+            CttUi.Label(At(card, "Rules", 960, 136, 700), "Text", CTTConfig.Tr("rules", lang), 22, CttUi.Muted);
             homeStatus = CttUi.Label(At(card, "Status", 960, 36, 846), "Text", "", 22, CttUi.Danger);
         }
 
@@ -265,10 +265,10 @@ namespace CatchTheTroublemaker
             lobbyPanel = Card("LobbyPanel");
             RectTransform card = CardInner(lobbyPanel, 1120, 900);
             FamilyRibbon(card, 1120);
-            bool ca = game != null && game.Catalan;
+            string lang = game != null ? game.Language : "en";
 
             lobbyCodeCaption = CttUi.Label(At(card, "Title", 1000, 32, 34), "Text",
-                CTTConfig.Tr("roomCode", ca), 34, CttUi.Accent);
+                CTTConfig.Tr("roomCode", lang), 34, CttUi.Accent);
             lobbyCode = CttUi.Label(At(card, "Code", 1000, 80, 96), "Text", "", 60, Color.white);
             lobbyPlayers = CttUi.Label(At(card, "Players", 1000, 26, 158), "Text", "", 24, CttUi.Muted);
             lobbyNames = CttUi.Label(At(card, "PlayerNames", 1000, 48, 200), "Text", "", 20, CttUi.Accent);
@@ -277,13 +277,13 @@ namespace CatchTheTroublemaker
             lobbyNames.resizeTextMaxSize = 20;
             lobbyHint = CttUi.Label(At(card, "LobbyHint", 1000, 26, 250), "Text", "", 18, CttUi.Danger);
             familyCaption = CttUi.Label(At(card, "FamiliesCaption", 1000, 32, 288), "Text",
-                CTTConfig.Tr("chooseFamilies", ca), 22, CttUi.Muted);
+                CTTConfig.Tr("chooseFamilies", lang), 22, CttUi.Muted);
             familyHint = CttUi.Label(At(card, "FamiliesHint", 1000, 20, 322), "Text",
-                CTTConfig.Tr("familyHint", ca), 15, CttUi.Muted);
+                CTTConfig.Tr("familyHint", lang), 15, CttUi.Muted);
             BuildFamilyCards(card);
 
             CttUi.Label(At(card, "RolesCaption", 1000, 30, 484), "Text",
-                CTTConfig.Tr("chooseRole", ca), 20, CttUi.Muted);
+                CTTConfig.Tr("chooseRole", lang), 20, CttUi.Muted);
 
             // Each role card shows the actual character art of its family.
             for (int i = 0; i < CTTConfig.RoleOrder.Length; i++)
@@ -313,10 +313,10 @@ namespace CatchTheTroublemaker
                 CttUi.InsetCaption(button, 92f);
             }
 
-            startButton = CttUi.Button(card, "Start", CTTConfig.Tr("start", ca), CttUi.Accent,
+            startButton = CttUi.Button(card, "Start", CTTConfig.Tr("start", lang), CttUi.Accent,
                 () => StartRequested?.Invoke(),
                 new Vector2(0.5f, 1f), new Vector2(700, 56), new Vector2(0, -748), 28);
-            CttUi.Button(card, "Leave", CTTConfig.Tr("leave", ca), CttUi.Panel,
+            CttUi.Button(card, "Leave", CTTConfig.Tr("leave", lang), CttUi.Panel,
                 () => LeaveRequested?.Invoke(),
                 new Vector2(0.5f, 1f), new Vector2(300, 40), new Vector2(0, -812), 20);
         }
@@ -389,7 +389,7 @@ namespace CatchTheTroublemaker
             topBackground.color = new Color(0.09f, 0.06f, 0.15f, 0.84f);
             topBackground.raycastTarget = false;
 
-            bool ca = game != null && game.Catalan;
+            string lang = game != null ? game.Language : "en";
 
             // Left: the local character is shown with its family sprite.
             hudRoleIcon = CttUi.SpriteImage(top, "RoleIcon", null, new Vector2(52, 66),
@@ -424,7 +424,7 @@ namespace CatchTheTroublemaker
             hudSlow = CttUi.LabelAt(hudPanel, "Slow", "", 24, CttUi.Accent2,
                 new Vector2(1f, 1f), new Vector2(320, 50), new Vector2(-170, -340));
 
-            CttUi.LabelAt(hudPanel, "Hint", CTTConfig.Tr("moveHint", ca), 20, CttUi.Muted,
+            CttUi.LabelAt(hudPanel, "Hint", CTTConfig.Tr("moveHint", lang), 20, CttUi.Muted,
                 new Vector2(0.5f, 0f), new Vector2(1400, 40), new Vector2(0, 38));
 
             spectatorHint = CttUi.LabelAt(hudPanel, "SpectatorHint", "", 22, CttUi.Accent,
@@ -469,11 +469,11 @@ namespace CatchTheTroublemaker
             sprintShadow.effectColor = new Color(0f, 0f, 0f, 0.28f);
             sprintShadow.effectDistance = new Vector2(2f, -2f);
             CttUiMotion.Attach(sprint.gameObject);
-            CttUi.Label(sprint, "Caption", CTTConfig.Tr("sprint", game != null && game.Catalan),
+            CttUi.Label(sprint, "Caption", CTTConfig.Tr("sprint", game != null ? game.Language : "en"),
                 28, CttUi.Background);
 
             Button freeze = CttUi.Button(hudPanel, "FreezeButton",
-                CTTConfig.Tr("freeze", game != null && game.Catalan),
+                CTTConfig.Tr("freeze", game != null ? game.Language : "en"),
                 new Color(0.12f, 0.55f, 0.68f, 0.95f), () => TouchUse = true,
                 new Vector2(1f, 0f), new Vector2(260, 120), new Vector2(-180, 290), 28);
             freezeButton = freeze;
@@ -485,9 +485,9 @@ namespace CatchTheTroublemaker
             resultPanel = Card("ResultPanel");
             RectTransform card = CardInner(resultPanel, 1080, 820);
             FamilyRibbon(card, 1080);
-            bool ca = game != null && game.Catalan;
+            string lang = game != null ? game.Language : "en";
 
-            CttUi.Label(At(card, "Over", 1000, 50, 36), "Text", CTTConfig.Tr("gameOver", ca), 34, CttUi.Muted);
+            CttUi.Label(At(card, "Over", 1000, 50, 36), "Text", CTTConfig.Tr("gameOver", lang), 34, CttUi.Muted);
             resultTitle = CttUi.Label(At(card, "Title", 1000, 80, 108), "Text", "", 56, CttUi.Accent);
             resultReason = CttUi.Label(At(card, "Reason", 1000, 44, 184), "Text", "", 28, CttUi.Muted);
             resultReason.resizeTextForBestFit = true;
@@ -498,10 +498,10 @@ namespace CatchTheTroublemaker
             resultStats.resizeTextMinSize = 16;
             resultStats.resizeTextMaxSize = 24;
 
-            CttUi.Button(card, "Again", CTTConfig.Tr("playAgain", ca), CttUi.Accent,
+            CttUi.Button(card, "Again", CTTConfig.Tr("playAgain", lang), CttUi.Accent,
                 () => RematchRequested?.Invoke(),
                 new Vector2(0.5f, 1f), new Vector2(700, 66), new Vector2(0, -604), 32);
-            CttUi.Button(card, "Home", CTTConfig.Tr("backHome", ca), CttUi.Panel,
+            CttUi.Button(card, "Home", CTTConfig.Tr("backHome", lang), CttUi.Panel,
                 () => LeaveRequested?.Invoke(),
                 new Vector2(0.5f, 1f), new Vector2(400, 56), new Vector2(0, -690), 24);
         }
@@ -510,23 +510,23 @@ namespace CatchTheTroublemaker
         {
             pausePanel = Card("PausePanel");
             RectTransform card = CardInner(pausePanel, 760, 600);
-            bool ca = game != null && game.Catalan;
+            string lang = game != null ? game.Language : "en";
 
             CttUi.Label(At(card, "Title", 700, 80, 56), "Text",
-                CTTConfig.Tr("paused", ca), 52, CttUi.Accent);
+                CTTConfig.Tr("paused", lang), 52, CttUi.Accent);
             CttUi.Label(At(card, "Hint", 700, 54, 138), "Text",
-                CTTConfig.Tr("pauseHint", ca), 22, CttUi.Muted);
+                CTTConfig.Tr("pauseHint", lang), 22, CttUi.Muted);
 
-            CttUi.Button(card, "PauseResume", CTTConfig.Tr("resume", ca), CttUi.Accent2,
+            CttUi.Button(card, "PauseResume", CTTConfig.Tr("resume", lang), CttUi.Accent2,
                 () => PauseResumeRequested?.Invoke(),
                 new Vector2(0.5f, 1f), new Vector2(520, 70), new Vector2(0, -220), 28);
-            CttUi.Button(card, "PauseRestart", CTTConfig.Tr("restartMatch", ca), CttUi.Accent,
+            CttUi.Button(card, "PauseRestart", CTTConfig.Tr("restartMatch", lang), CttUi.Accent,
                 () => PauseRestartRequested?.Invoke(),
                 new Vector2(0.5f, 1f), new Vector2(520, 70), new Vector2(0, -308), 28);
-            CttUi.Button(card, "PauseMenu", CTTConfig.Tr("exitMenu", ca), CttUi.Panel,
+            CttUi.Button(card, "PauseMenu", CTTConfig.Tr("exitMenu", lang), CttUi.Panel,
                 () => PauseMenuRequested?.Invoke(),
                 new Vector2(0.5f, 1f), new Vector2(520, 70), new Vector2(0, -396), 28);
-            CttUi.Button(card, "PauseQuit", CTTConfig.Tr("exitDesktop", ca), CttUi.Danger,
+            CttUi.Button(card, "PauseQuit", CTTConfig.Tr("exitDesktop", lang), CttUi.Danger,
                 () => PauseQuitRequested?.Invoke(),
                 new Vector2(0.5f, 1f), new Vector2(520, 70), new Vector2(0, -484), 28);
 
@@ -637,14 +637,14 @@ namespace CatchTheTroublemaker
         {
             if (lobby == null) return;
             EnsureBuilt();
-            bool ca = game != null && game.Catalan;
+            string lang = game != null ? game.Language : "en";
             bool solo = P2pSolo;
             bool multiplayer = !P2pSolo;
             if (lobbyCodeCaption != null)
-                lobbyCodeCaption.text = CTTConfig.Tr(solo ? "soloMode" : "roomCode", ca);
-            lobbyCode.text = solo ? CTTConfig.Tr("youPlusBots", ca) : lobby.code;
+                lobbyCodeCaption.text = CTTConfig.Tr(solo ? "soloMode" : "roomCode", lang);
+            lobbyCode.text = solo ? CTTConfig.Tr("youPlusBots", lang) : lobby.code;
             int humans = lobby.players != null ? lobby.players.Length : 0;
-            lobbyPlayers.text = CTTConfig.Tr("players", ca) + ": " + humans + " / 6";
+            lobbyPlayers.text = CTTConfig.Tr("players", lang) + ": " + humans + " / 6";
 
             // Live username list: grows/shrinks with the roster messages, so the
             // master sees a new name the moment the client finishes the handshake.
@@ -652,8 +652,8 @@ namespace CatchTheTroublemaker
             foreach (CTTLobbyPlayer p in lobby.players ?? System.Array.Empty<CTTLobbyPlayer>())
             {
                 string label = string.IsNullOrEmpty(p.name) ? p.id : p.name;
-                if (p.id == playerId) label += " (" + CTTConfig.Tr("you", ca) + ")";
-                if (p.id == lobby.hostId) label += " [" + CTTConfig.Tr("host", ca) + "]";
+                if (p.id == playerId) label += " (" + CTTConfig.Tr("you", lang) + ")";
+                if (p.id == lobby.hostId) label += " [" + CTTConfig.Tr("host", lang) + "]";
                 names.Add(label);
             }
             if (lobbyNames != null) lobbyNames.text = string.Join("   -   ", names);
@@ -668,10 +668,10 @@ namespace CatchTheTroublemaker
             bool familiesChosen = chosenCount == 2;
             if (lobbyHint != null)
             {
-                lobbyHint.text = multiplayer && !enough ? CTTConfig.Tr("needTwo", ca)
-                    : !familiesChosen ? CTTConfig.Tr("needFamilies", ca)
-                    : !rolesChosen ? CTTConfig.Tr("needRoles", ca)
-                    : multiplayer && !isHost ? CTTConfig.Tr("waitHost", ca)
+                lobbyHint.text = multiplayer && !enough ? CTTConfig.Tr("needTwo", lang)
+                    : !familiesChosen ? CTTConfig.Tr("needFamilies", lang)
+                    : !rolesChosen ? CTTConfig.Tr("needRoles", lang)
+                    : multiplayer && !isHost ? CTTConfig.Tr("waitHost", lang)
                     : "";
             }
             // Only the room creator may start, and only after every connected
@@ -692,10 +692,10 @@ namespace CatchTheTroublemaker
             {
                 int index = Array.FindIndex(CTTConfig.RoleOrder, r => r == slot.role);
                 if (index < 0 || index >= roleButtons.Length || roleButtons[index] == null) continue;
-                string shortName = CTTConfig.RoleName(slot.role, ca);
+                string shortName = CTTConfig.RoleName(slot.role, lang);
                 bool mine = slot.takenBy == playerId;
                 roleButtons[index].GetComponentInChildren<Text>().text =
-                    shortName + "\n" + (taken.ContainsKey(slot.role) ? taken[slot.role] : CTTConfig.Tr("free", ca))
+                    shortName + "\n" + (taken.ContainsKey(slot.role) ? taken[slot.role] : CTTConfig.Tr("free", lang))
                     + (mine ? "  OK" : "");
             }
         }
@@ -731,7 +731,7 @@ namespace CatchTheTroublemaker
 
             if (snapshot == null) return;
             EnsureBuilt();
-            bool ca = game != null && game.Catalan;
+            string lang = game != null ? game.Language : "en";
             Spectating = spectating;
             Grounded = spectating || ghostInSeconds > 0f;
             lastGhostIn = ghostInSeconds;
@@ -746,10 +746,10 @@ namespace CatchTheTroublemaker
             if (spectatorHint != null)
             {
                 spectatorHint.gameObject.SetActive(Grounded);
-                if (spectating) spectatorHint.text = CTTConfig.Tr("spectatorHint", ca);
+                if (spectating) spectatorHint.text = CTTConfig.Tr("spectatorHint", lang);
                 else if (ghostInSeconds > 0f)
                     spectatorHint.text = string.Format(
-                        CTTConfig.Tr("ghostIn", ca), ghostInSeconds.ToString("0.0"));
+                        CTTConfig.Tr("ghostIn", lang), ghostInSeconds.ToString("0.0"));
             }
             if (Grounded) TouchSprint = false;
             RememberFamilies(snapshot.lobby);
@@ -766,8 +766,8 @@ namespace CatchTheTroublemaker
                 if (p.role == "troublemakerA") a = p.coins;
                 if (p.role == "troublemakerB") b = p.coins;
             }
-            hudScoreA.text = (ca ? "Família A  " : "Family A  ") + a + "/" + snapshot.goal;
-            hudScoreB.text = (ca ? "Família B  " : "Family B  ") + b + "/" + snapshot.goal;
+            hudScoreA.text = (lang == "ca" ? "Família A  " : lang == "es" ? "Familia A  " : "Family A  ") + a + "/" + snapshot.goal;
+            hudScoreB.text = (lang == "ca" ? "Família B  " : lang == "es" ? "Familia B  " : "Family B  ") + b + "/" + snapshot.goal;
             UpdateRoster(snapshot, playerId, families);
 
             CTTPlayer me = null;
@@ -776,55 +776,55 @@ namespace CatchTheTroublemaker
 
             if (me == null || spectating)
             {
-                hudRole.text = CTTConfig.Tr("spectator", ca);
+                hudRole.text = CTTConfig.Tr("spectator", lang);
                 CttUi.SetSprite(hudRoleIcon, null, CttUi.Muted);
-                hudLives.text = spectating ? CTTConfig.Tr("spectatorOut", ca)
+                hudLives.text = spectating ? CTTConfig.Tr("spectatorOut", lang)
                     : (ghostInSeconds > 0f
-                        ? string.Format(CTTConfig.Tr("ghostIn", ca), ghostInSeconds.ToString("0.0")) : "");
-                hudSprint.text = spectating ? CTTConfig.Tr("spectatorHintShort", ca)
-                    : (ghostInSeconds > 0f ? CTTConfig.Tr("ghostSoon", ca) : "");
+                        ? string.Format(CTTConfig.Tr("ghostIn", lang), ghostInSeconds.ToString("0.0")) : "");
+                hudSprint.text = spectating ? CTTConfig.Tr("spectatorHintShort", lang)
+                    : (ghostInSeconds > 0f ? CTTConfig.Tr("ghostSoon", lang) : "");
                 return;
             }
 
             CttUi.SetSprite(hudRoleIcon,
                 CTTCharacterCatalog.SpriteForRole(families, me.role),
                 CTTConfig.ColorOf(me.role, game != null && game.HighContrast));
-            hudRole.text = (ca ? "ETS  " : "YOU ARE  ") + CTTConfig.RoleName(me.role, ca);
+            hudRole.text = (lang == "ca" ? "ETS  " : lang == "es" ? "ERES  " : "YOU ARE  ") + CTTConfig.RoleName(me.role, lang);
             bool kids = me.team == "troublemakers";
             if (ghostInSeconds > 0f)
             {
-                hudLives.text = string.Format(CTTConfig.Tr("ghostIn", ca), ghostInSeconds.ToString("0.0"));
-                hudSprint.text = CTTConfig.Tr("ghostSoon", ca);
+                hudLives.text = string.Format(CTTConfig.Tr("ghostIn", lang), ghostInSeconds.ToString("0.0"));
+                hudSprint.text = CTTConfig.Tr("ghostSoon", lang);
             }
             else
             {
                 hudLives.text = kids
-                    ? (ca ? "VIDES  " : "LIVES  ") + me.lives
-                    : (ca ? "Pares" : "Parents");
+                    ? (lang == "ca" ? "VIDES  " : lang == "es" ? "VIDAS  " : "LIVES  ") + me.lives
+                    : (lang == "ca" ? "Pares" : lang == "es" ? "Padres" : "Parents");
                 hudSprint.text = me.sprintIn > 0.01f
-                    ? (ca ? "Esprint " : "Sprint ") + me.sprintIn.ToString("0.0") + "s"
-                    : CTTConfig.Tr("ready", ca);
+                    ? (lang == "ca" ? "Esprint " : lang == "es" ? "Esprint " : "Sprint ") + me.sprintIn.ToString("0.0") + "s"
+                    : CTTConfig.Tr("ready", lang);
             }
             if (freezeButton != null) freezeButton.interactable = me.hasFreezeRay && !me.frozen;
             if (hudFreeze != null)
             {
                 if (me.frozen)
-                    hudFreeze.text = CTTConfig.Tr("freezeFrozen", ca) + " " + me.frozenIn.ToString("0.0") + "s";
+                    hudFreeze.text = CTTConfig.Tr("freezeFrozen", lang) + " " + me.frozenIn.ToString("0.0") + "s";
                 else if (me.hasFreezeRay)
-                    hudFreeze.text = CTTConfig.Tr("freezeHeld", ca);
+                    hudFreeze.text = CTTConfig.Tr("freezeHeld", lang);
                 else hudFreeze.text = "";
             }
             if (hudBoost != null)
             {
                 hudBoost.text = me.boosted && ghostInSeconds <= 0f
-                    ? CTTConfig.Tr("mealBoost", ca) + " "
+                    ? CTTConfig.Tr("mealBoost", lang) + " "
                         + (Mathf.Max(0f, me.boostIn) / 1000f).ToString("0.0") + "s"
                     : "";
             }
             if (hudSlow != null)
             {
                 hudSlow.text = me.slowed && ghostInSeconds <= 0f
-                    ? CTTConfig.Tr("mealSlow", ca) + " "
+                    ? CTTConfig.Tr("mealSlow", lang) + " "
                         + (Mathf.Max(0f, me.slowIn) / 1000f).ToString("0.0") + "s"
                     : "";
             }
@@ -855,38 +855,38 @@ namespace CatchTheTroublemaker
         {
             
             EnsureBuilt();
-            bool ca = game != null && game.Catalan;
+            string lang = game != null ? game.Language : "en";
             resultTitle.text = result != null && result.winnerTeam == "troublemakers"
-                ? CTTConfig.Tr("kidsWin", ca) : CTTConfig.Tr("parentsWin", ca);
-            resultReason.text = result == null ? "" : ReasonText(result.reason, ca);
+                ? CTTConfig.Tr("kidsWin", lang) : CTTConfig.Tr("parentsWin", lang);
+            resultReason.text = result == null ? "" : ReasonText(result.reason, lang);
 
             var sb = new System.Text.StringBuilder();
             if (result == null) { resultStats.text = ""; return; }
-            sb.Append(CTTConfig.Tr("duration", ca)).Append(": ").Append(result.durationMs / 1000).Append("s\n\n");
+            sb.Append(CTTConfig.Tr("duration", lang)).Append(": ").Append(result.durationMs / 1000).Append("s\n\n");
             if (result.stats != null)
             {
-                sb.Append(CTTConfig.Tr("catches", ca)).Append(": ").Append(result.stats.catches).Append("    ")
-                  .Append(CTTConfig.Tr("collected", ca)).Append(": ").Append(result.stats.coinsCollected).Append("    ")
-                  .Append(CTTConfig.Tr("confiscated", ca)).Append(": ").Append(result.stats.confiscated).Append("\n\n");
+                sb.Append(CTTConfig.Tr("catches", lang)).Append(": ").Append(result.stats.catches).Append("    ")
+                  .Append(CTTConfig.Tr("collected", lang)).Append(": ").Append(result.stats.coinsCollected).Append("    ")
+                  .Append(CTTConfig.Tr("confiscated", lang)).Append(": ").Append(result.stats.confiscated).Append("\n\n");
             }
             foreach (CTTStanding standing in result.standings ?? Array.Empty<CTTStanding>())
             {
                 sb.Append(CTTConfig.ShortOf(standing.role)).Append("  ").Append(standing.name)
-                  .Append("  -  ").Append(standing.coins).Append(' ').Append(ca ? "monedes" : "coins").Append('\n');
+                  .Append("  -  ").Append(standing.coins).Append(' ').Append(lang == "ca" ? "monedes" : lang == "es" ? "monedas" : "coins").Append('\n');
             }
             resultStats.text = sb.ToString();
         }
 
-        private static string ReasonText(string reason, bool ca)
+        private static string ReasonText(string reason, string lang)
         {
             if (string.IsNullOrEmpty(reason)) return "";
-            if (reason.Contains("time")) return CTTConfig.Tr("reasonTimeout", ca);
-            if (reason.Contains("grounded")) return CTTConfig.Tr("reasonCaught", ca);
-            return CTTConfig.Tr("reasonGoal", ca);
+            if (reason.Contains("time")) return CTTConfig.Tr("reasonTimeout", lang);
+            if (reason.Contains("grounded")) return CTTConfig.Tr("reasonCaught", lang);
+            return CTTConfig.Tr("reasonGoal", lang);
         }
 
         /// <summary>Rebuild after a language or contrast change, then redraw current data.</summary>
-        public void Refresh(bool catalan, bool contrast, CTTState state, CTTLobby lobby,
+        public void Refresh(string lang, bool contrast, CTTState state, CTTLobby lobby,
             CTTResult result, string playerId, GamePhase current, bool paused = false)
         {
             string playerName = PlayerName;
@@ -895,8 +895,8 @@ namespace CatchTheTroublemaker
             phase = current;
             ShowPhase(current);
             ApplyCharacterSprites(lastFamilies);
-            if (familyCaption != null) familyCaption.text = CTTConfig.Tr("chooseFamilies", catalan);
-            if (familyHint != null) familyHint.text = CTTConfig.Tr("familyHint", catalan);
+            if (familyCaption != null) familyCaption.text = CTTConfig.Tr("chooseFamilies", lang);
+            if (familyHint != null) familyHint.text = CTTConfig.Tr("familyHint", lang);
             if (lobby != null) RenderLobby(lobby, playerId);
             if (state != null && current == GamePhase.Playing) UpdateHud(state, playerId, Spectating, lastGhostIn);
             if (result != null && current == GamePhase.Result) ShowResult(result);

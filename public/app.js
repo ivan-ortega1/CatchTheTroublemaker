@@ -50,6 +50,54 @@ const I18N = {
     plusCoin: '+1 coin', caughtToast: 'Caught! Coins dropped', confiscated: 'Coin confiscated',
     footer: 'Built as an AI-assisted project - Node.js + Server-Sent Events - no external dependencies',
   },
+  es: {
+    brand: 'Catch the Troublemaker', contrast: 'Alto contraste',
+    eyebrow: 'Un juego de mapa compartido - 2-6 jugadores',
+    heroTitle: 'Un niño. Cincuenta monedas. Dos padres muy cansados.',
+    heroLede: 'Dos familias comparten un mapa aleatorio. Los padres solo pueden atrapar a su propio hijo. Las travesuras solo quieren llenarse los bolsillos y desaparecer.',
+    yourName: 'Tu nombre', namePlaceholder: 'p. ej. Marta', codePlaceholder: 'ABCDE',
+    createRoom: 'Crear sala', joinRoom: 'Unirse',
+    rulesTitle: 'Las reglas',
+    rulesBody: 'Una travesura gana en cuanto tiene 50 monedas. Los padres ganan castigando a las dos travesuras o cuando se acaba el tiempo.',
+    catchTitle: 'Solo la familia',
+    catchBody: 'Papá A y Mamá A solo pueden atrapar a la Travesura A. Las capturas de la otra familia no cuentan. Cada niño tiene tres vidas y pierde todas las monedas al ser atrapado.',
+    balanceTitle: 'Equilibrio',
+    balanceBody: 'Los niños corren más; los padres esprintan más y pueden confiscar monedas. Los Happy Meals dan una vida extra y un acelerón a los niños; el Rayo Congelador puede parar a cualquier equipo. Los sitios vacíos los juegan bots.',
+    waitingRoom: 'Sala de espera', lobbyTitle: 'Elige tu sitio en la mesa',
+    roomCode: 'Código de sala', copy: 'Copiar', copied: '¡Copiado!',
+    lobbyHint: 'Comparte el código. Los roles libres los juegan bots, así que con dos personas basta para empezar.',
+    players: 'Jugadores', chooseRole: 'Elige tu rol',
+    chooseFamilies: 'Elige las dos familias',
+    familyHint: 'El anfitrión elige dos familias distintas. Pulsa una elegida para quitarla.',
+    familyA: 'A', familyB: 'B', needFamilies: 'Elige dos familias distintas antes de empezar.',
+    startGame: 'Empezar', leave: 'Salir', free: 'Libre - bot',
+    gameTitle: 'Partida en curso', youAre: 'Eres', spectator: 'Espectador',
+    teamA: 'Familia A', teamB: 'Familia B', timeLeft: 'Tiempo restante', sprint: 'Esprintar',
+    sprinting: '¡ESPRINTANDO!', ready: 'Listo',
+    moveHint: 'moverte', sprintHint: 'esprintar', touchHint: 'Controles táctiles abajo en móvil',
+    freezeHint: 'rayo congelador', freezeShort: 'CONGELAR', freezeReady: 'RAYO CONGELADOR LISTO',
+    freezeHeld: 'RAYO CONGELADOR - pulsa F', freezeFrozen: 'CONGELADO', freezePickup: 'Has recogido el rayo congelador',
+    mealPickup: 'Happy Meal! +1 life and a speed boost', mealBoost: 'ACELERACIÓN',
+    mealVenenousPickup: 'Venenous Happy Meal! -1 life and slowed',
+    mealVenenousOut: 'Venenous Happy Meal! You are out',
+    mealSlow: 'RALENTIZADO',
+    sprintShort: 'ESPRINTAR', canvasAria: 'Mapa de la partida con las dos familias, monedas y obstáculos',
+    spectatorOut: 'Estás fuera - espectador',
+    spectatorHint: 'Arrastra para mover - rueda o +/- para ampliar - WASD/flechas también',
+    spectatorHintShort: 'CÁMARA FANTASMA', zoomIn: 'Acercar', zoomOut: 'Alejar', resetView: 'Restablecer vista',
+    ghostIn: 'Cámara fantasma en', ghostSoon: 'CÁMARA FANTASMA…',
+    gameOver: 'Fin de la partida', playAgain: 'Jugar de nuevo', backHome: 'Volver al inicio',
+    parentsWin: '¡Los padres ganan!', kidsWin: '¡se escapa!',
+    reasonGoal: 'Cincuenta monedas directas a los bolsillos.',
+    reasonCaught: 'Las dos travesuras han sido castigadas.',
+    reasonTimeout: 'El tiempo se acabó antes de la meta.',
+    resultVoice: 'Línea del personaje', playVoice: 'Escuchar la línea',
+    voiceVictory: 'victoria', voiceDefeat: 'derrota',
+    statCoins: 'Monedas recogidas', statCatches: 'Capturas', statConfiscated: 'Confiscadas',
+    statTime: 'Duración', statLives: 'vidas', statCoinsShort: 'monedas',
+    plusCoin: '+1 moneda', caughtToast: '¡Atrapado! Monedas perdidas', confiscated: 'Moneda confiscada',
+    footer: 'Proyecto desarrollado con IA - Node.js + Server-Sent Events - sin dependencias externas',
+  },
   ca: {
     brand: 'Catch the Troublemaker', contrast: 'Alt contrast',
     eyebrow: 'Un joc de mapa compartit - 2-6 jugadors',
@@ -104,12 +152,12 @@ const I18N = {
 const GHOST_DELAY_MS = 2500;
 
 const FALLBACK_ROLES = {
-  fatherA: { short: 'FA', shape: 'square', color: '#ff8a5b', name: { en: 'Dad A', ca: 'Pare A' } },
-  motherA: { short: 'MA', shape: 'triangle', color: '#ffd166', name: { en: 'Mum A', ca: 'Mare A' } },
-  troublemakerA: { short: 'TA', shape: 'star', color: '#ef476f', name: { en: 'Troublemaker A', ca: 'Entremaliat A' } },
-  fatherB: { short: 'FB', shape: 'square', color: '#4cc9f0', name: { en: 'Dad B', ca: 'Pare B' } },
-  motherB: { short: 'MB', shape: 'triangle', color: '#8ac4ff', name: { en: 'Mum B', ca: 'Mare B' } },
-  troublemakerB: { short: 'TB', shape: 'star', color: '#9b5de5', name: { en: 'Troublemaker B', ca: 'Entremaliat B' } },
+  fatherA: { short: 'FA', shape: 'square', color: '#ff8a5b', name: { en: 'Dad A', ca: 'Pare A', es: 'Papá A' } },
+  motherA: { short: 'MA', shape: 'triangle', color: '#ffd166', name: { en: 'Mum A', ca: 'Mare A', es: 'Mamá A' } },
+  troublemakerA: { short: 'TA', shape: 'star', color: '#ef476f', name: { en: 'Troublemaker A', ca: 'Entremaliat A', es: 'Travesura A' } },
+  fatherB: { short: 'FB', shape: 'square', color: '#4cc9f0', name: { en: 'Dad B', ca: 'Pare B', es: 'Papá B' } },
+  motherB: { short: 'MB', shape: 'triangle', color: '#8ac4ff', name: { en: 'Mum B', ca: 'Mare B', es: 'Mamá B' } },
+  troublemakerB: { short: 'TB', shape: 'star', color: '#9b5de5', name: { en: 'Troublemaker B', ca: 'Entremaliat B', es: 'Travesura B' } },
 };
 const FAMILY_NAMES = {
   ClassicCaillou: 'The Andersons',
@@ -233,7 +281,7 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
 }[ch]));
 
 const state = {
-  lang: localStorage.getItem('ctt-lang') === 'ca' ? 'ca' : 'en',
+  lang: (() => { const v = localStorage.getItem('ctt-lang'); return v === 'ca' || v === 'es' ? v : 'en'; })(),
   code: localStorage.getItem('ctt-code') || null,
   playerId: localStorage.getItem('ctt-playerId') || null,
   lobby: null,
@@ -387,7 +435,7 @@ function applyI18n() {
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
   document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
-  $('btn-lang').textContent = state.lang === 'en' ? 'CA / EN' : 'EN / CA';
+  $('btn-lang').textContent = 'ES / CA / EN';
 }
 
 function showScreen(name) {
@@ -1469,7 +1517,7 @@ async function bootstrap() {
   });
 
   $('btn-lang').addEventListener('click', () => {
-    state.lang = state.lang === 'en' ? 'ca' : 'en';
+    state.lang = state.lang === 'en' ? 'es' : state.lang === 'es' ? 'ca' : 'en';
     localStorage.setItem('ctt-lang', state.lang);
     applyI18n();
     if (state.lobby) renderLobby();

@@ -10,6 +10,7 @@ namespace CatchTheTroublemaker
     {
         public string en;
         public string ca;
+        public string es;
     }
 
     [Serializable]

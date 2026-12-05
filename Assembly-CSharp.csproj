@@ -70,17 +70,17 @@
     <Compile Include="Assets\Scripts\PlayerController.cs" />
     <Compile Include="Assets\Scripts\UIManager.cs" />
     <Compile Include="Assets\Scripts\CTTHoldButton.cs" />
+    <Compile Include="Assets\Scripts\CttUiMotion.cs" />
     <Compile Include="Assets\Scripts\CTTCharacterCatalog.cs" />
     <Compile Include="Assets\Scripts\P2PGame.cs" />
     <Compile Include="Assets\Scripts\BoardRenderer.cs" />
     <Compile Include="Assets\Scripts\P2PEngine.cs" />
+    <Compile Include="Assets\Scripts\CttUiTransition.cs" />
     <Compile Include="Assets\Scripts\P2PTransport.cs" />
     <Compile Include="Assets\Scripts\CTTData.cs" />
     <Compile Include="Assets\Scripts\GameManager.cs" />
     <Compile Include="Assets\Scripts\CTTConfig.cs" />
     <Compile Include="Assets\Scripts\CTTUI.cs" />
-    <Compile Include="Assets\Scripts\CttUiMotion.cs" />
-    <Compile Include="Assets\Scripts\CttUiTransition.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="UnityEngine">

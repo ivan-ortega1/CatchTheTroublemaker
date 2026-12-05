@@ -77,7 +77,7 @@ namespace CatchTheTroublemaker
             role != null && role.StartsWith("troublemaker", StringComparison.Ordinal)
                 ? "troublemakers" : "parents";
 
-        public static string BotName(string role) => "BOT " + CTTConfig.RoleName(role, false);
+        public static string BotName(string role) => "BOT " + CTTConfig.RoleName(role, "en");
 
         public static Vector2 SpawnFor(string role)
         {
@@ -162,6 +162,7 @@ namespace CatchTheTroublemaker
         private static readonly int[,] Directions = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
 
         private readonly Map map;
+        private readonly Dictionary<string, Vector2> spawns = new Dictionary<string, Vector2>();
         private readonly List<Player> players = new List<Player>();
         private readonly List<Coin> coins = new List<Coin>();
         private readonly List<HappyMeal> happyMeals = new List<HappyMeal>();
@@ -205,6 +206,7 @@ namespace CatchTheTroublemaker
         public P2PMatch(uint seed, IList<P2PHuman> humans, long now = 0)
         {
             map = GenerateMap(seed);
+            BuildSpawns(seed);
             rng = seed ^ 0x9e3779b9u;
             itemRng = seed ^ 0x51f0e7a3u;
             venomRng = seed ^ 0x2f4d7b19u;
@@ -235,7 +237,7 @@ namespace CatchTheTroublemaker
                 bool nearSpawn = false;
                 foreach (string role in P2PConfig.RoleOrder)
                 {
-                    Vector2 s = P2PConfig.SpawnFor(role);
+                    Vector2 s = SpawnOf(role);
                     if (Mathf.Abs(s.x - (c + 0.5f)) < 1.5f && Mathf.Abs(s.y - (r + 0.5f)) < 1.5f)
                     { nearSpawn = true; break; }
                 }
@@ -248,9 +250,9 @@ namespace CatchTheTroublemaker
             endsAt = now + P2PConfig.GameDurationMs;
         }
 
-        private static Player MakePlayer(P2PHuman human)
+        private Player MakePlayer(P2PHuman human)
         {
-            Vector2 spawn = P2PConfig.SpawnFor(human.role);
+            Vector2 spawn = SpawnOf(human.role);
             string team = P2PConfig.TeamOf(human.role);
             float faceX = P2PConfig.Cols * 0.5f - spawn.x;
             float faceY = P2PConfig.Rows * 0.5f - spawn.y;
@@ -374,6 +376,140 @@ namespace CatchTheTroublemaker
             Vector2 start = P2PConfig.SpawnFor("fatherA");
             map.reachable = FloodFill(map, Mathf.FloorToInt(start.x), Mathf.FloorToInt(start.y));
             return map;
+        }
+
+        /// <summary>
+        /// Pick one distinct, well-separated spawn for every role. The choice is
+        /// seeded from the match seed, so every peer rebuilds the same points, while
+        /// a new match shuffles the cast around the map. Mirrors buildSpawns() in
+        /// server/engine.js, which keeps browser and Unity layouts in parity.
+        /// </summary>
+        private void BuildSpawns(uint seed)
+        {
+            var randSeed = seed ^ 0xa53c9e17u;
+            Func<double> rand = () => RandStatic(ref randSeed);
+            var candidates = new List<int>();
+            for (int r = 2; r < map.rows - 2; r++)
+            {
+                for (int c = 2; c < map.cols - 2; c++)
+                {
+                    int idx = Index(c, r, map.cols);
+                    if (map.tiles[idx] == 1 || map.reachable[idx] != 1) continue;
+                    bool clear = true;
+                    for (int dr = -1; dr <= 1 && clear; dr++)
+                    {
+                        for (int dc = -1; dc <= 1; dc++)
+                        {
+                            if (IsWall(map, c + dc, r + dr)) { clear = false; break; }
+                        }
+                    }
+                    if (clear) candidates.Add(idx);
+                }
+            }
+
+            for (int i = candidates.Count - 1; i > 0; i--)
+            {
+                int j = (int)(rand() * (i + 1));
+                int swap = candidates[i];
+                candidates[i] = candidates[j];
+                candidates[j] = swap;
+            }
+
+            int[] separations = { 16, 14, 12, 10, 8, 6, 4, 2, 0 };
+            var chosen = new List<Vector2>();
+            foreach (int separation in separations)
+            {
+                chosen.Clear();
+                foreach (int idx in candidates)
+                {
+                    float x = (idx % map.cols) + 0.5f;
+                    float y = (idx / map.cols) + 0.5f;
+                    bool ok = true;
+                    foreach (Vector2 p in chosen)
+                    {
+                        float ddx = p.x - x;
+                        float ddy = p.y - y;
+                        if (Mathf.Sqrt(ddx * ddx + ddy * ddy) < separation) { ok = false; break; }
+                    }
+                    if (!ok) continue;
+                    chosen.Add(new Vector2(x, y));
+                    if (chosen.Count == P2PConfig.RoleOrder.Length) break;
+                }
+                if (chosen.Count == P2PConfig.RoleOrder.Length) break;
+            }
+
+            spawns.Clear();
+            if (chosen.Count < P2PConfig.RoleOrder.Length)
+            {
+                foreach (string role in P2PConfig.RoleOrder)
+                    spawns[role] = P2PConfig.SpawnFor(role);
+                return;
+            }
+            AssignSpawns(chosen);
+        }
+
+        /// <summary>Squared distance in half-tile units, kept as an exact integer.</summary>
+        private static long SqrDist2(Vector2 a, Vector2 b)
+        {
+            long dx = Mathf.RoundToInt((a.x - b.x) * 2f);
+            long dy = Mathf.RoundToInt((a.y - b.y) * 2f);
+            return dx * dx + dy * dy;
+        }
+
+        /// <summary>
+        /// Map the chosen points onto roles (0 fatherA, 1 motherA, 2 troublemakerA,
+        /// 3 fatherB, 4 motherB, 5 troublemakerB). All 720 permutations are tested so
+        /// each troublemaker starts as far as possible from its own parents; keeping a
+        /// family's parents together only breaks ties.
+        /// </summary>
+        private void AssignSpawns(List<Vector2> points)
+        {
+            int n = points.Count;
+            var perm = new int[n];
+            for (int i = 0; i < n; i++) perm[i] = i;
+            var best = (int[])perm.Clone();
+            long bestScore = long.MinValue;
+
+            while (true)
+            {
+                Vector2 fa = points[perm[0]], ma = points[perm[1]], ta = points[perm[2]];
+                Vector2 fb = points[perm[3]], mb = points[perm[4]], tb = points[perm[5]];
+                long nearA = Math.Min(SqrDist2(ta, fa), SqrDist2(ta, ma));
+                long nearB = Math.Min(SqrDist2(tb, fb), SqrDist2(tb, mb));
+                long parents = SqrDist2(fa, ma) + SqrDist2(fb, mb);
+                long score = Math.Min(nearA, nearB) * 1000000000L
+                    + (nearA + nearB) * 1000000L - parents;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    Array.Copy(perm, best, n);
+                }
+
+                int k = n - 2;
+                while (k >= 0 && perm[k] >= perm[k + 1]) k--;
+                if (k < 0) break;
+                int l = n - 1;
+                while (perm[l] <= perm[k]) l--;
+                int swap = perm[k];
+                perm[k] = perm[l];
+                perm[l] = swap;
+                for (int a = k + 1, b = n - 1; a < b; a++, b--)
+                {
+                    swap = perm[a];
+                    perm[a] = perm[b];
+                    perm[b] = swap;
+                }
+            }
+
+            for (int i = 0; i < n; i++)
+                spawns[P2PConfig.RoleOrder[i]] = points[best[i]];
+        }
+
+        private Vector2 SpawnOf(string role)
+        {
+            Vector2 spawn;
+            return role != null && spawns.TryGetValue(role, out spawn)
+                ? spawn : P2PConfig.SpawnFor(role);
         }
 
         private static double RandStatic(ref uint state)
@@ -1019,7 +1155,7 @@ namespace CatchTheTroublemaker
             if (child.lives <= 0) child.eliminated = true;
             else
             {
-                Vector2 spawn = P2PConfig.SpawnFor(child.role);
+                Vector2 spawn = SpawnOf(child.role);
                 child.x = spawn.x;
                 child.y = spawn.y;
                 child.respawnAt = now + P2PConfig.RespawnMs;

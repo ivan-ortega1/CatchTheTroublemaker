@@ -109,6 +109,120 @@ export function generateMap(seed) {
   return map;
 }
 
+/**
+ * Squared distance in half-tile units, kept as an exact integer.
+ */
+function sqDist2(a, b) {
+  const dx = Math.round((a.x - b.x) * 2);
+  const dy = Math.round((a.y - b.y) * 2);
+  return dx * dx + dy * dy;
+}
+
+/**
+ * Map the chosen points onto roles (0 fatherA, 1 motherA, 2 troublemakerA,
+ * 3 fatherB, 4 motherB, 5 troublemakerB). All 720 permutations are tested so
+ * each troublemaker starts as far as possible from its own parents; keeping a
+ * family's parents together only breaks ties.
+ */
+function assignSpawns(points) {
+  const n = points.length;
+  const perm = [];
+  for (let i = 0; i < n; i++) perm.push(i);
+  let best = perm.slice();
+  let bestScore = -1;
+
+  const scoreOf = (order) => {
+    const [fa, ma, ta, fb, mb, tb] = order.map((idx) => points[idx]);
+    const nearA = Math.min(sqDist2(ta, fa), sqDist2(ta, ma));
+    const nearB = Math.min(sqDist2(tb, fb), sqDist2(tb, mb));
+    const parents = sqDist2(fa, ma) + sqDist2(fb, mb);
+    return Math.min(nearA, nearB) * 1e9 + (nearA + nearB) * 1e6 - parents;
+  };
+
+  for (;;) {
+    const score = scoreOf(perm);
+    if (score > bestScore) {
+      bestScore = score;
+      best = perm.slice();
+    }
+    let k = n - 2;
+    while (k >= 0 && perm[k] >= perm[k + 1]) k--;
+    if (k < 0) break;
+    let l = n - 1;
+    while (perm[l] <= perm[k]) l--;
+    const swap = perm[k];
+    perm[k] = perm[l];
+    perm[l] = swap;
+    for (let a = k + 1, b = n - 1; a < b; a++, b--) {
+      const tail = perm[a];
+      perm[a] = perm[b];
+      perm[b] = tail;
+    }
+  }
+
+  const spawns = {};
+  ROLE_ORDER.forEach((role, i) => { spawns[role] = points[best[i]]; });
+  return spawns;
+}
+
+/**
+ * Pick one distinct, well-separated spawn point per role for this match.
+ * The choice is seeded, so every peer/server rebuilds the same points, while a
+ * new match seed always shuffles them around the map.
+ */
+export function buildSpawns(seed, map) {
+  const { cols, rows } = map;
+  const rand = mulberry32((seed ^ 0xa53c9e17) >>> 0);
+  const candidates = [];
+
+  for (let r = 2; r < rows - 2; r++) {
+    for (let c = 2; c < cols - 2; c++) {
+      const idx = r * cols + c;
+      if (map.tiles[idx] === 1 || map.reachable[idx] !== 1) continue;
+      let clear = true;
+      for (let dr = -1; dr <= 1 && clear; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (isWall(map, c + dc, r + dr)) { clear = false; break; }
+        }
+      }
+      if (clear) candidates.push(idx);
+    }
+  }
+
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const swap = candidates[i];
+    candidates[i] = candidates[j];
+    candidates[j] = swap;
+  }
+
+  const need = ROLE_ORDER.length;
+  let chosen = [];
+  for (const separation of [16, 14, 12, 10, 8, 6, 4, 2, 0]) {
+    chosen = [];
+    for (const idx of candidates) {
+      const x = (idx % cols) + 0.5;
+      const y = ((idx / cols) | 0) + 0.5;
+      let ok = true;
+      for (const p of chosen) {
+        if (Math.hypot(p.x - x, p.y - y) < separation) { ok = false; break; }
+      }
+      if (!ok) continue;
+      chosen.push({ x, y });
+      if (chosen.length === need) break;
+    }
+    if (chosen.length === need) break;
+  }
+
+  if (chosen.length < need) {
+    const spawns = {};
+    ROLE_ORDER.forEach((role) => { spawns[role] = spawnFor(role); });
+    return spawns;
+  }
+
+  return assignSpawns(chosen);
+}
+
 /** First step (unit direction) of a shortest 4-connected path to a target. */
 export function firstStep(map, from, to) {
   const { cols, rows } = map;
@@ -195,6 +309,7 @@ export class Match {
     this.id = id;
     this.seed = seed;
     this.map = generateMap(seed);
+    this.spawns = buildSpawns(seed, this.map);
     this.rand = mulberry32(seed ^ 0x9e3779b9);
     // A separate stream keeps item timing from shifting coin spawns. The
     // venenous roll has its own stream so meal placement stays unchanged.
@@ -231,7 +346,7 @@ export class Match {
       const c = i % this.map.cols;
       const r = (i / this.map.cols) | 0;
       if (ROLE_ORDER.some((role) => {
-        const s = spawnFor(role);
+        const s = this.spawns[role];
         return Math.abs(s.x - (c + 0.5)) < 1.5 && Math.abs(s.y - (r + 0.5)) < 1.5;
       })) continue;
       this.spawnable.push(i);
@@ -256,7 +371,7 @@ export class Match {
 
   makePlayer(human) {
     const meta = ROLES[human.role];
-    const spawn = spawnFor(human.role);
+    const spawn = this.spawns[human.role];
     const faceX = CONFIG.map.cols / 2 - spawn.x;
     const faceY = CONFIG.map.rows / 2 - spawn.y;
     const faceLen = Math.hypot(faceX, faceY) || 1;
@@ -776,7 +891,7 @@ export class Match {
     if (child.lives <= 0) {
       child.eliminated = true;
     } else {
-      const spawn = spawnFor(child.role);
+      const spawn = this.spawns[child.role];
       child.x = spawn.x;
       child.y = spawn.y;
       child.respawnAt = now + CONFIG.respawnMs;

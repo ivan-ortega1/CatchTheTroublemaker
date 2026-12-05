@@ -19,7 +19,7 @@ namespace CatchTheTroublemaker
         public string name;
         public string room;
         public string role;
-        public uint seed;
+        public string seed;    // match seed as decimal text: JsonUtility cannot round-trip uint
         public int tick;
         public int dx;
         public int dy;
