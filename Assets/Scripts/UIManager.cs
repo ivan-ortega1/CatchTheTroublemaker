@@ -798,8 +798,8 @@ namespace CatchTheTroublemaker
                 if (p.role == "troublemakerA") a = p.coins;
                 if (p.role == "troublemakerB") b = p.coins;
             }
-            hudScoreA.text = (lang == "ca" ? "FamÃ­lia A  " : lang == "es" ? "Familia A  " : "Family A  ") + a + "/" + snapshot.goal;
-            hudScoreB.text = (lang == "ca" ? "FamÃ­lia B  " : lang == "es" ? "Familia B  " : "Family B  ") + b + "/" + snapshot.goal;
+            hudScoreA.text = (lang == "ca" ? "FamÃƒÂ­lia A  " : lang == "es" ? "Familia A  " : "Family A  ") + a + "/" + snapshot.goal;
+            hudScoreB.text = (lang == "ca" ? "FamÃƒÂ­lia B  " : lang == "es" ? "Familia B  " : "Family B  ") + b + "/" + snapshot.goal;
             UpdateRoster(snapshot, playerId, families);
 
             CTTPlayer me = null;
@@ -914,6 +914,8 @@ namespace CatchTheTroublemaker
             if (string.IsNullOrEmpty(reason)) return "";
             if (reason.Contains("time")) return CTTConfig.Tr("reasonTimeout", lang);
             if (reason.Contains("grounded")) return CTTConfig.Tr("reasonCaught", lang);
+            if (reason.Contains("parents left") || reason.Contains("troublemaker left"))
+                return reason;
             return CTTConfig.Tr("reasonGoal", lang);
         }
 

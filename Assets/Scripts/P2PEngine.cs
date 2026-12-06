@@ -105,7 +105,7 @@ namespace CatchTheTroublemaker
     /// <summary>
     /// Deterministic lockstep match. Every peer constructs this with the same seed and
     /// the same ordered player list, feeds it the same per-tick inputs, and therefore
-    /// reaches the same positions, the same winner and the same result — with no server.
+    /// reaches the same positions, the same winner and the same result Ã¢â‚¬â€ with no server.
     /// This is a direct C# port of server/engine.js.
     /// </summary>
     public class P2PMatch
@@ -887,20 +887,83 @@ namespace CatchTheTroublemaker
         }
 
         /// <summary>
-        /// Hands a disconnected human's character to the bot AI so the match can keep
-        /// going. The seat is no longer counted as a connected human.
+        /// A real player left the match (not the host). Their character dies/leaves
+        /// immediately and win conditions are re-evaluated.
         /// </summary>
-        public void ReplaceWithBot(string id)
+        public void HandlePlayerQuit(string id, long now)
         {
             Player p = Find(id);
-            if (p == null || p.isBot) return;
-            p.isBot = true;
+            if (p == null || p.isBot || result != null) return;
+
             p.connected = false;
-            p.name = P2PConfig.BotName(p.role);
             p.intentX = 0f;
             p.intentY = 0f;
             p.sprintHeld = false;
             p.useHeld = false;
+            bool hadRay = p.hasFreezeRay;
+            p.hasFreezeRay = false;
+            if (hadRay) ScheduleFreezeRay(now);
+
+            if (p.team == "troublemakers")
+            {
+                // Quitting troublemaker dies immediately.
+                if (!p.eliminated)
+                {
+                    int dropped = p.coins;
+                    p.coins = 0;
+                    p.lives = 0;
+                    p.eliminated = true;
+                    p.frozenUntil = 0L;
+                    p.boostUntil = 0L;
+                    p.slowUntil = 0L;
+                    lastCaughtId = p.id;
+                    for (int i = 0; i < dropped; i++) respawns.Add(now + 200 + i * 45);
+                    events.Add("quit|" + p.id + "|" + p.family + "|" + dropped + "|" + p.x + "|" + p.y + "|" + now);
+                }
+
+                bool anyRealTroublemakerLeft = false;
+                bool anyTroublemakerAlive = false;
+                foreach (Player q in players)
+                {
+                    if (q.team != "troublemakers" || q.eliminated) continue;
+                    anyTroublemakerAlive = true;
+                    if (!q.isBot && q.connected) anyRealTroublemakerLeft = true;
+                }
+                // If the last real-player troublemaker quit, parents win immediately.
+                if (!anyRealTroublemakerLeft)
+                {
+                    Finish("parents", null, anyTroublemakerAlive
+                        ? "the last real troublemaker left the match"
+                        : "both troublemakers were grounded", now);
+                    return;
+                }
+                CheckWin(now);
+                return;
+            }
+
+            // Parent quit: remove them from play. If both real parents of this family
+            // have quit, the troublemaker of that family wins.
+            p.eliminated = true;
+            p.frozenUntil = 0L;
+            events.Add("quit|" + p.id + "|" + p.family + "|0|" + p.x + "|" + p.y + "|" + now);
+
+            bool bothParentsGone = true;
+            foreach (Player q in players)
+            {
+                if (q.team != "parents" || q.family != p.family) continue;
+                // A parent still counts as present if they are a bot or still connected.
+                if (q.isBot || q.connected) { bothParentsGone = false; break; }
+            }
+            if (bothParentsGone)
+            {
+                Player child = null;
+                foreach (Player q in players)
+                    if (q.team == "troublemakers" && q.family == p.family) { child = q; break; }
+                Finish("troublemakers", child, "their parents left the match", now);
+                return;
+            }
+
+            CheckWin(now);
         }
 
         private void TriggerSprint(Player p, long now)

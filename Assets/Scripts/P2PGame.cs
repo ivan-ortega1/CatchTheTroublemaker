@@ -365,18 +365,15 @@ namespace CatchTheTroublemaker
 
             if (wasHost)
             {
-                // Host left: end the multiplayer session for everyone still in it.
+                // Host/master left: end the multiplayer session for everyone else.
                 hostId = "";
                 if (transport != null) transport.HostId = "";
-                if (match != null || soloSession == false)
-                {
-                    match = null;
-                    cachedResult = null;
-                    resultSent = false;
-                    participants.Clear();
-                    HostLeft?.Invoke();
-                    return;
-                }
+                match = null;
+                cachedResult = null;
+                resultSent = false;
+                participants.Clear();
+                HostLeft?.Invoke();
+                return;
             }
 
             if (!string.IsNullOrEmpty(hostId) && !peers.ContainsKey(hostId))
@@ -390,12 +387,20 @@ namespace CatchTheTroublemaker
 
             if (match != null && wasParticipant)
             {
-                // A non-host player quit: hand their character to the bot AI so the
-                // match keeps going for the remaining players.
+                // A non-host real player quit: their character dies immediately and the
+                // match rules decide the outcome (or continue with fewer humans).
                 participants.Remove(id);
                 inputs.Remove(id);
                 lastInput.Remove(id);
-                match.ReplaceWithBot(id);
+                long simNow = (long)pendingTick * P2PConfig.TickMs;
+                match.HandlePlayerQuit(id, simNow);
+                PublishState();
+                if (match.Finished && !resultSent)
+                {
+                    resultSent = true;
+                    cachedResult = match.CttResult;
+                    ResultChanged?.Invoke(cachedResult);
+                }
             }
             LobbyChanged?.Invoke(BuildLobby());
         }
