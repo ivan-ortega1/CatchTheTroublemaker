@@ -456,7 +456,7 @@ namespace CatchTheTroublemaker
             Result = null;
             board.Clear();
             SetPhase(GamePhase.Home);
-            ui.Toast("ERROR: Host left the server");
+            ui.Toast("ERROR: SERVER HOST QUIT");
         }
 
         private void OnStateReceived(CTTState snapshot)

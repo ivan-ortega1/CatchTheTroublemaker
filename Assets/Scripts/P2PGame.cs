@@ -159,6 +159,14 @@ namespace CatchTheTroublemaker
         {
             if (transport != null)
             {
+                // Tell peers immediately: host quit ends the room; non-host quit kills their character.
+                if (IsActive && match != null && !soloSession)
+                {
+                    if (IsHost)
+                        transport.Broadcast(new P2PMessage { t = "hostquit" });
+                    else
+                        transport.Broadcast(new P2PMessage { t = "quit" });
+                }
                 transport.Broadcast(new P2PMessage { t = "bye" });
                 transport.Dispose();
                 transport = null;
@@ -355,6 +363,46 @@ namespace CatchTheTroublemaker
             LobbyChanged?.Invoke(BuildLobby());
         }
 
+        private void HandleHostQuit()
+        {
+            // Host/master left: end the multiplayer session for everyone else.
+            if (transport != null)
+            {
+                transport.Dispose();
+                transport = null;
+            }
+            hostId = "";
+            match = null;
+            cachedResult = null;
+            resultSent = false;
+            soloSession = false;
+            participants.Clear();
+            inputs.Clear();
+            lastInput.Clear();
+            peers.Clear();
+            allReadyDetected = false;
+            HostLeft?.Invoke();
+        }
+
+        private void HandleParticipantQuit(string id)
+        {
+            if (match == null || !participants.Contains(id)) return;
+            participants.Remove(id);
+            inputs.Remove(id);
+            lastInput.Remove(id);
+            long simNow = (long)pendingTick * P2PConfig.TickMs;
+            match.HandlePlayerQuit(id, simNow);
+            // Do not wait for the next lockstep tick (which can stall while inputs are
+            // being re-synced). Publish the death/result immediately.
+            PublishState();
+            if (match.Finished && !resultSent)
+            {
+                resultSent = true;
+                cachedResult = match.CttResult;
+                ResultChanged?.Invoke(cachedResult);
+            }
+        }
+
         private void OnPeerLeft(string id)
         {
             bool wasHost = !string.IsNullOrEmpty(hostId) && id == hostId;
@@ -365,18 +413,12 @@ namespace CatchTheTroublemaker
 
             if (wasHost)
             {
-                // Host/master left: end the multiplayer session for everyone else.
-                hostId = "";
-                if (transport != null) transport.HostId = "";
-                match = null;
-                cachedResult = null;
-                resultSent = false;
-                participants.Clear();
-                HostLeft?.Invoke();
+                HandleHostQuit();
                 return;
             }
 
-            if (!string.IsNullOrEmpty(hostId) && !peers.ContainsKey(hostId))
+            // Lobby only: host role is stable (creator). Do not reassign during a match.
+            if (match == null && !string.IsNullOrEmpty(hostId) && !peers.ContainsKey(hostId))
             {
                 hostId = "";
                 foreach (PeerInfo p in peers.Values)
@@ -385,23 +427,9 @@ namespace CatchTheTroublemaker
                 if (transport != null) transport.HostId = hostId;
             }
 
-            if (match != null && wasParticipant)
-            {
-                // A non-host real player quit: their character dies immediately and the
-                // match rules decide the outcome (or continue with fewer humans).
-                participants.Remove(id);
-                inputs.Remove(id);
-                lastInput.Remove(id);
-                long simNow = (long)pendingTick * P2PConfig.TickMs;
-                match.HandlePlayerQuit(id, simNow);
-                PublishState();
-                if (match.Finished && !resultSent)
-                {
-                    resultSent = true;
-                    cachedResult = match.CttResult;
-                    ResultChanged?.Invoke(cachedResult);
-                }
-            }
+            if (wasParticipant)
+                HandleParticipantQuit(id);
+
             LobbyChanged?.Invoke(BuildLobby());
         }
 
@@ -480,6 +508,19 @@ namespace CatchTheTroublemaker
                         ResetForRematch();
                         StartMatchFromHost();
                     }
+                    break;
+
+                case "quit":
+                    // Explicit non-host quit: kill their character immediately.
+                    if (msg.id != hostId)
+                        HandleParticipantQuit(msg.id);
+                    LobbyChanged?.Invoke(BuildLobby());
+                    break;
+
+                case "hostquit":
+                    // Explicit host quit: force everyone back to menu.
+                    if (msg.id == hostId || string.IsNullOrEmpty(hostId))
+                        HandleHostQuit();
                     break;
             }
             if (match == null) LobbyChanged?.Invoke(BuildLobby());
@@ -734,6 +775,38 @@ namespace CatchTheTroublemaker
         {
             if (!IsActive) return;
             transport?.Pump();
+
+            // Safety net: if a disconnect was missed, detect it from peer presence so
+            // lockstep never stalls waiting for a dead participant.
+            if (match != null && !soloSession)
+            {
+                if (!string.IsNullOrEmpty(hostId) && hostId != PlayerId && !peers.ContainsKey(hostId))
+                {
+                    HandleHostQuit();
+                    return;
+                }
+                if (participants.Count > 0)
+                {
+                    // copy because HandleParticipantQuit mutates participants
+                    List<string> gone = null;
+                    foreach (string id in participants)
+                    {
+                        if (id == PlayerId) continue;
+                        if (!peers.ContainsKey(id))
+                        {
+                            if (gone == null) gone = new List<string>();
+                            gone.Add(id);
+                        }
+                    }
+                    if (gone != null)
+                    {
+                        foreach (string id in gone)
+                            HandleParticipantQuit(id);
+                        LobbyChanged?.Invoke(BuildLobby());
+                        if (match == null) return;
+                    }
+                }
+            }
 
             if (match == null)
             {
