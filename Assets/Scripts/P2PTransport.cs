@@ -43,8 +43,8 @@ namespace CatchTheTroublemaker
     {
         public const int DiscoveryPort = 3002;
         public const string Magic = "CTT_P2P";
-        private const long HeartbeatMs = 2000;
-        private const long PeerTimeoutMs = 6000;
+        private const long HeartbeatMs = 500;
+        private const long PeerTimeoutMs = 1500;
 
         public string PeerId { get; private set; }
         public string Room { get; private set; }

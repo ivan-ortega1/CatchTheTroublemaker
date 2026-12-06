@@ -311,7 +311,12 @@ namespace CatchTheTroublemaker
             if (!IsActive || match == null || resultSent) return;
             paused = value;
             pausePending = false;
-            if (!value)
+            if (value)
+            {
+                localInput = default;
+                pendingUse = false;
+            }
+            else
             {
                 tickOpenedAt = Time.unscaledTime;
                 nextSendAt = Time.unscaledTime;

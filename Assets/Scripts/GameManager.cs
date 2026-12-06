@@ -400,9 +400,11 @@ namespace CatchTheTroublemaker
         private void ExitToMenuFromPause()
         {
             if (!paused) { LeaveRoom(); return; }
-            // Pause is local-only, but leave cleanly so host-quit ends the room for others.
-            afterResume = LeaveRoom;
+            // Pause is local-only; close it locally and leave cleanly so host-quit
+            // notifies the other players.
+            afterResume = null;
             SetPaused(false, false);
+            LeaveRoom();
         }
 
         private void ExitDesktopFromPause()
@@ -413,12 +415,10 @@ namespace CatchTheTroublemaker
                 QuitGame();
                 return;
             }
-            afterResume = () =>
-            {
-                if (p2p != null && p2p.IsActive) p2p.Leave();
-                QuitGame();
-            };
+            afterResume = null;
             SetPaused(false, false);
+            if (p2p != null && p2p.IsActive) p2p.Leave();
+            QuitGame();
         }
 
         private void QuitGame()
@@ -456,7 +456,7 @@ namespace CatchTheTroublemaker
             Result = null;
             board.Clear();
             SetPhase(GamePhase.Home);
-            ui.Toast(CTTConfig.Tr("hostLeft", Language));
+            ui.Toast("ERROR: Host left the server");
         }
 
         private void OnStateReceived(CTTState snapshot)

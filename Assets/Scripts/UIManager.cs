@@ -97,6 +97,7 @@ namespace CatchTheTroublemaker
         private Button startButton;
         private string[] lastFamilies = Array.Empty<string>();
         private RectTransform toastHolder;
+        private Coroutine toastRoutine;
 
         private void Awake()
         {
@@ -628,10 +629,37 @@ namespace CatchTheTroublemaker
         public void Toast(string message)
         {
             if (toast == null) return;
-            // The home screen already has its own status line; do not draw a
-            // second copy over the menu card.
-            toast.text = phase == GamePhase.Home ? "" : (message ?? "");
-            if (homeStatus != null && phase == GamePhase.Home) homeStatus.text = message ?? "";
+            string text = message ?? "";
+            toast.text = text;
+            if (homeStatus != null && phase == GamePhase.Home) homeStatus.text = text;
+            if (string.IsNullOrEmpty(text) || toastHolder == null) return;
+
+            // Pop-up animation (unscaled so it still animates over paused/local menus).
+            var group = toastHolder.GetComponent<CanvasGroup>();
+            if (group == null) group = toastHolder.gameObject.AddComponent<CanvasGroup>();
+            if (toastRoutine != null) StopCoroutine(toastRoutine);
+            toastRoutine = StartCoroutine(AnimateToast(group));
+        }
+
+        private System.Collections.IEnumerator AnimateToast(CanvasGroup group)
+        {
+            float t = 0f;
+            const float dur = 0.18f;
+            toastHolder.localScale = new Vector3(0.96f, 0.96f, 1f);
+            group.alpha = 0f;
+            while (t < dur)
+            {
+                t += Time.unscaledDeltaTime;
+                float p = Mathf.Clamp01(t / dur);
+                float eased = 1f - Mathf.Pow(1f - p, 3f);
+                group.alpha = eased;
+                float s = Mathf.Lerp(0.96f, 1f, eased);
+                toastHolder.localScale = new Vector3(s, s, 1f);
+                yield return null;
+            }
+            group.alpha = 1f;
+            toastHolder.localScale = Vector3.one;
+            toastRoutine = null;
         }
 
         public void RenderLobby(CTTLobby lobby, string playerId)
@@ -770,8 +798,8 @@ namespace CatchTheTroublemaker
                 if (p.role == "troublemakerA") a = p.coins;
                 if (p.role == "troublemakerB") b = p.coins;
             }
-            hudScoreA.text = (lang == "ca" ? "Família A  " : lang == "es" ? "Familia A  " : "Family A  ") + a + "/" + snapshot.goal;
-            hudScoreB.text = (lang == "ca" ? "Família B  " : lang == "es" ? "Familia B  " : "Family B  ") + b + "/" + snapshot.goal;
+            hudScoreA.text = (lang == "ca" ? "FamÃ­lia A  " : lang == "es" ? "Familia A  " : "Family A  ") + a + "/" + snapshot.goal;
+            hudScoreB.text = (lang == "ca" ? "FamÃ­lia B  " : lang == "es" ? "Familia B  " : "Family B  ") + b + "/" + snapshot.goal;
             UpdateRoster(snapshot, playerId, families);
 
             CTTPlayer me = null;
