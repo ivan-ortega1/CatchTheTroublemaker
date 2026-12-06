@@ -54,6 +54,8 @@ namespace CatchTheTroublemaker
         private const float GhostDelaySeconds = 2.5f;
 
         private P2PGame p2p;
+        public bool IsP2pHost => p2p != null && p2p.IsHost;
+        public bool IsP2pSolo => p2p != null && p2p.RoomCode == "SOLO";
         private string lastDialogueKey;
         private bool localGrounded;
         private float ghostAt;
@@ -141,6 +143,7 @@ namespace CatchTheTroublemaker
             p2p.StateChanged += OnStateReceived;
             p2p.ResultChanged += OnResultReceived;
             p2p.Error += error => ui.Toast(error);
+            p2p.HostLeft += OnHostLeft;
 
             ui.Initialize(this);
             board.Initialize(HighContrast);
@@ -334,7 +337,9 @@ namespace CatchTheTroublemaker
 
         private void Rematch()
         {
-            if (p2p != null && p2p.IsActive) p2p.Rematch();
+            if (p2p == null || !p2p.IsActive) return;
+            if (!p2p.IsHost) return; // only the room master can restart a P2P match
+            p2p.Rematch();
         }
 
         private void LeaveRoom()
@@ -386,22 +391,34 @@ namespace CatchTheTroublemaker
         private void RestartFromPause()
         {
             if (!paused) return;
+            if (p2p != null && p2p.IsActive && !p2p.IsHost) return;
             afterResume = null;
+            SetPaused(false, false);
             Rematch(); // the new match starts unpaused and SetPhase() closes the menu
         }
 
         private void ExitToMenuFromPause()
         {
             if (!paused) { LeaveRoom(); return; }
-            afterResume = LeaveRoom; // do not strand the other players in a paused match
-            SetPaused(false);
+            // Pause is local-only, but leave cleanly so host-quit ends the room for others.
+            afterResume = LeaveRoom;
+            SetPaused(false, false);
         }
 
         private void ExitDesktopFromPause()
         {
-            if (!paused) { QuitGame(); return; }
-            afterResume = QuitGame;
-            SetPaused(false);
+            if (!paused)
+            {
+                if (p2p != null && p2p.IsActive) p2p.Leave();
+                QuitGame();
+                return;
+            }
+            afterResume = () =>
+            {
+                if (p2p != null && p2p.IsActive) p2p.Leave();
+                QuitGame();
+            };
+            SetPaused(false, false);
         }
 
         private void QuitGame()
@@ -427,6 +444,19 @@ namespace CatchTheTroublemaker
             ApplyLobby(lobby);
             if (Phase == GamePhase.Lobby)
                 ui.RenderLobby(lobby, p2p == null ? PlayerId : p2p.PlayerId);
+        }
+
+        private void OnHostLeft()
+        {
+            if (p2p != null) p2p.Leave();
+            RoomCode = null;
+            PlayerId = null;
+            Lobby = null;
+            State = null;
+            Result = null;
+            board.Clear();
+            SetPhase(GamePhase.Home);
+            ui.Toast(CTTConfig.Tr("hostLeft", Language));
         }
 
         private void OnStateReceived(CTTState snapshot)
@@ -462,8 +492,6 @@ namespace CatchTheTroublemaker
             if (snapshot.status == "playing")
             {
                 if (Phase != GamePhase.Playing) EnterGame();
-                // A pause can be started by another player; mirror it locally.
-                if (snapshot.paused != paused) SetPaused(snapshot.paused, false);
                 bool grounded = IsLocalGrounded(snapshot);
                 if (grounded && !localGrounded)
                 {

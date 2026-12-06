@@ -81,8 +81,9 @@ namespace CatchTheTroublemaker
         private float lastGhostIn;
         private RectTransform sprintButtonRect, freezeButtonRect;
         private Text homeModeCaption, createLabel, p2pKindLabel;
-        private Button createButton, p2pKindButton, joinButton, freezeButton;
+        private Button createButton, p2pKindButton, joinButton, freezeButton, rematchButton, pauseRestartButton;
         private InputField nameField, joinField;
+        private bool canRestartMatch = true;
         private readonly Button[] roleButtons = new Button[6];
         private readonly List<Button> familyButtons = new List<Button>();
         private readonly List<string> familyIds = new List<string>();
@@ -498,7 +499,7 @@ namespace CatchTheTroublemaker
             resultStats.resizeTextMinSize = 16;
             resultStats.resizeTextMaxSize = 24;
 
-            CttUi.Button(card, "Again", CTTConfig.Tr("playAgain", lang), CttUi.Accent,
+            rematchButton = CttUi.Button(card, "Again", CTTConfig.Tr("playAgain", lang), CttUi.Accent,
                 () => RematchRequested?.Invoke(),
                 new Vector2(0.5f, 1f), new Vector2(700, 66), new Vector2(0, -604), 32);
             CttUi.Button(card, "Home", CTTConfig.Tr("backHome", lang), CttUi.Panel,
@@ -520,7 +521,7 @@ namespace CatchTheTroublemaker
             CttUi.Button(card, "PauseResume", CTTConfig.Tr("resume", lang), CttUi.Accent2,
                 () => PauseResumeRequested?.Invoke(),
                 new Vector2(0.5f, 1f), new Vector2(520, 70), new Vector2(0, -220), 28);
-            CttUi.Button(card, "PauseRestart", CTTConfig.Tr("restartMatch", lang), CttUi.Accent,
+            pauseRestartButton = CttUi.Button(card, "PauseRestart", CTTConfig.Tr("restartMatch", lang), CttUi.Accent,
                 () => PauseRestartRequested?.Invoke(),
                 new Vector2(0.5f, 1f), new Vector2(520, 70), new Vector2(0, -308), 28);
             CttUi.Button(card, "PauseMenu", CTTConfig.Tr("exitMenu", lang), CttUi.Panel,
@@ -676,8 +677,11 @@ namespace CatchTheTroublemaker
             }
             // Only the room creator may start, and only after every connected
             // player has explicitly picked a character and two families are set.
+            canRestartMatch = solo || isHost;
             if (startButton != null)
                 startButton.interactable = (solo || isHost) && enough && rolesChosen && familiesChosen;
+            if (rematchButton != null) rematchButton.interactable = canRestartMatch;
+            if (pauseRestartButton != null) pauseRestartButton.interactable = canRestartMatch;
             RememberFamilies(lobby);
             ApplyCharacterSprites(chosenFamilies);
             RenderFamilyCards(chosenFamilies, solo || isHost);
@@ -899,6 +903,9 @@ namespace CatchTheTroublemaker
             if (familyHint != null) familyHint.text = CTTConfig.Tr("familyHint", lang);
             if (lobby != null) RenderLobby(lobby, playerId);
             if (state != null && current == GamePhase.Playing) UpdateHud(state, playerId, Spectating, lastGhostIn);
+            canRestartMatch = P2pSolo || lobby == null || playerId == lobby.hostId || (game != null && game.IsP2pHost);
+            if (rematchButton != null) rematchButton.interactable = canRestartMatch;
+            if (pauseRestartButton != null) pauseRestartButton.interactable = canRestartMatch;
             if (result != null && current == GamePhase.Result) ShowResult(result);
             SetPauseVisible(paused);
         }

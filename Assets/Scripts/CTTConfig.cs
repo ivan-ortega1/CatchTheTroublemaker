@@ -127,6 +127,7 @@ namespace CatchTheTroublemaker
             { "familyA", new[] { "FAMILY A", "FAMÍLIA A", "FAMILIA A" } },
             { "familyB", new[] { "FAMILY B", "FAMÍLIA B", "FAMILIA B" } },
             { "onlyHost", new[] { "Only the room creator can start the match.", "Només qui crea la sala pot començar la partida.", "Solo quien crea la sala puede empezar la partida." } },
+            { "hostLeft", new[] { "The host left. Returning to menu.", "L'amfitrió ha marxat. Tornant al menú.", "El anfitrión se fue. Volviendo al menú." } },
             { "waitHost", new[] { "Waiting for the room creator to start…", "Esperant que qui crea la sala comenci…", "Esperando a que quien creó la sala empiece…" } },
             { "join", new[] { "JOIN ROOM", "UNIR-SE", "UNIRSE" } },
             { "rules", new[] {
@@ -177,7 +178,7 @@ namespace CatchTheTroublemaker
             { "ghostIn", new[] { "Ghost camera in {0}s", "Càmera espectre en {0}s", "Cámara fantasma en {0}s" } },
             { "ghostSoon", new[] { "GHOST CAMERA…", "CÀMERA ESPECTRE…", "CÁMARA FANTASMA…" } },
             { "paused", new[] { "PAUSED", "PAUSAT", "PAUSADO" } },
-            { "pauseHint", new[] { "The match is frozen for everyone. Esc: resume", "La partida està congelada per a tothom. Esc: reprendre", "La partida está congelada para todos. Esc: reanudar" } },
+            { "pauseHint", new[] { "Only your screen is paused. The match keeps running. Esc: resume", "Només la teva pantalla està en pausa. La partida continua. Esc: reprendre", "Solo tu pantalla está en pausa. La partida sigue. Esc: reanudar" } },
             { "resume", new[] { "RESUME", "REPRENDRE", "REANUDAR" } },
             { "restartMatch", new[] { "RESTART MATCH", "RECOMENÇAR LA PARTIDA", "REINICIAR LA PARTIDA" } },
             { "exitMenu", new[] { "EXIT TO MENU", "SORTIR AL MENÚ", "SALIR AL MENÚ" } },

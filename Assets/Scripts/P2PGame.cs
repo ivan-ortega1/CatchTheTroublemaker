@@ -18,6 +18,8 @@ namespace CatchTheTroublemaker
         public event Action<CTTState> StateChanged;
         public event Action<CTTResult> ResultChanged;
         public event Action<string> Error;
+        /// <summary>Raised when the host leaves an active multiplayer session.</summary>
+        public event Action HostLeft;
 
         private sealed class PeerInfo
         {
@@ -214,6 +216,16 @@ namespace CatchTheTroublemaker
 
         public void StartMatch()
         {
+            BeginStartMatch(false);
+        }
+
+        private void StartMatchFromHost()
+        {
+            BeginStartMatch(true);
+        }
+
+        private void BeginStartMatch(bool fromHostRematch)
+        {
             if (!IsActive || match != null) return;
             PeerInfo me;
             if (!peers.TryGetValue(PlayerId, out me)) return;
@@ -224,7 +236,7 @@ namespace CatchTheTroublemaker
                 Error?.Invoke(CTTConfig.Tr("needTwo", lang));
                 return;
             }
-            if (!soloSession && !IsHost)
+            if (!soloSession && !IsHost && !fromHostRematch)
             {
                 Error?.Invoke(CTTConfig.Tr("onlyHost", lang));
                 return;
@@ -259,6 +271,20 @@ namespace CatchTheTroublemaker
         public void Rematch()
         {
             if (!IsActive) return;
+            if (!soloSession && !IsHost) return;
+            if (soloSession || transport == null)
+            {
+                ResetForRematch();
+                StartMatch();
+                return;
+            }
+            transport.Broadcast(new P2PMessage { t = "rematch" });
+            ResetForRematch();
+            StartMatch();
+        }
+
+        private void ResetForRematch()
+        {
             match = null;
             cachedResult = null;
             resultSent = false;
@@ -272,42 +298,23 @@ namespace CatchTheTroublemaker
             pausePending = false;
             pauseAtTick = 0;
             foreach (PeerInfo p in peers.Values) { p.ready = false; p.seed = 0; }
-            StartMatch();
             LobbyChanged?.Invoke(BuildLobby());
         }
 
         /// <summary>
-        /// Pauses/resumes the lockstep simulation. Multiplayer peers stop at the same
-        /// pendingTick (two ticks after the request); a solo session stops at once.
+        /// Pauses/resumes the local view only. Multiplayer is hostless lockstep, so
+        /// pausing the simulation for everyone would also block their input; instead
+        /// each player can pause their own screen while the match continues.
         /// </summary>
         public void SetPaused(bool value)
         {
             if (!IsActive || match == null || resultSent) return;
-
-            if (soloSession || transport == null)
+            paused = value;
+            pausePending = false;
+            if (!value)
             {
-                paused = value;
-                pausePending = false;
-            }
-            else if (value)
-            {
-                pausePending = true;
-                pauseAtTick = pendingTick + 2;
-                transport.Broadcast(new P2PMessage
-                {
-                    t = "pause", paused = true, tick = pauseAtTick,
-                });
-            }
-            else
-            {
-                pausePending = false;
-                paused = false;
                 tickOpenedAt = Time.unscaledTime;
                 nextSendAt = Time.unscaledTime;
-                transport.Broadcast(new P2PMessage
-                {
-                    t = "pause", paused = false, tick = pendingTick,
-                });
             }
             PublishState();
         }
@@ -345,21 +352,46 @@ namespace CatchTheTroublemaker
 
         private void OnPeerLeft(string id)
         {
+            bool wasHost = !string.IsNullOrEmpty(hostId) && id == hostId;
+            bool wasParticipant = participants.Contains(id);
             peers.Remove(id);
             inputs.Remove(id);
             lastInput.Remove(id);
-            if (!string.IsNullOrEmpty(hostId) && id == hostId)
+
+            if (wasHost)
             {
-                // Promote the lowest remaining peer id so every client picks the
-                // same new master without a central authority.
+                // Host left: end the multiplayer session for everyone still in it.
+                hostId = "";
+                if (transport != null) transport.HostId = "";
+                if (match != null || soloSession == false)
+                {
+                    match = null;
+                    cachedResult = null;
+                    resultSent = false;
+                    participants.Clear();
+                    HostLeft?.Invoke();
+                    return;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(hostId) && !peers.ContainsKey(hostId))
+            {
                 hostId = "";
                 foreach (PeerInfo p in peers.Values)
                     if (string.IsNullOrEmpty(hostId) || string.CompareOrdinal(p.id, hostId) < 0)
                         hostId = p.id;
                 if (transport != null) transport.HostId = hostId;
             }
-            if (match != null && participants.Contains(id))
-                Error?.Invoke("A player left the match - restart from the result screen.");
+
+            if (match != null && wasParticipant)
+            {
+                // A non-host player quit: hand their character to the bot AI so the
+                // match keeps going for the remaining players.
+                participants.Remove(id);
+                inputs.Remove(id);
+                lastInput.Remove(id);
+                match.ReplaceWithBot(id);
+            }
             LobbyChanged?.Invoke(BuildLobby());
         }
 
@@ -428,23 +460,15 @@ namespace CatchTheTroublemaker
                     break;
 
                 case "pause":
-                    if (match != null)
+                    // Legacy no-op: pause is now local-only so one player cannot freeze others.
+                    break;
+
+                case "rematch":
+                    // Only the room master may restart an active multiplayer match.
+                    if (msg.id == hostId && !soloSession)
                     {
-                        if (msg.paused)
-                        {
-                            // Buffer the stop so every peer freezes at the same tick.
-                            int target = msg.tick > pendingTick ? msg.tick : pendingTick + 1;
-                            if (!pausePending || target < pauseAtTick) pauseAtTick = target;
-                            pausePending = true;
-                        }
-                        else
-                        {
-                            pausePending = false;
-                            paused = false;
-                            tickOpenedAt = Time.unscaledTime;
-                            nextSendAt = Time.unscaledTime;
-                        }
-                        PublishState();
+                        ResetForRematch();
+                        StartMatchFromHost();
                     }
                     break;
             }
@@ -708,15 +732,8 @@ namespace CatchTheTroublemaker
             }
             if (resultSent) return;
 
-            if (paused) return; // lockstep clock is frozen; no input or ticks
-
-            if (pausePending && pendingTick >= pauseAtTick)
-            {
-                paused = true;
-                pausePending = false;
-                PublishState();
-                return;
-            }
+            // Local pause only blocks this player's controls/UI; the lockstep simulation
+            // keeps running so other players are unaffected and peers stay in sync.
 
             if (Time.unscaledTime >= nextSendAt)
             {

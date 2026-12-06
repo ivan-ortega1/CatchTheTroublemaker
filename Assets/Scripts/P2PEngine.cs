@@ -886,6 +886,23 @@ namespace CatchTheTroublemaker
             p.useHeld = use;
         }
 
+        /// <summary>
+        /// Hands a disconnected human's character to the bot AI so the match can keep
+        /// going. The seat is no longer counted as a connected human.
+        /// </summary>
+        public void ReplaceWithBot(string id)
+        {
+            Player p = Find(id);
+            if (p == null || p.isBot) return;
+            p.isBot = true;
+            p.connected = false;
+            p.name = P2PConfig.BotName(p.role);
+            p.intentX = 0f;
+            p.intentY = 0f;
+            p.sprintHeld = false;
+            p.useHeld = false;
+        }
+
         private void TriggerSprint(Player p, long now)
         {
             p.sprintUntil = now + P2PConfig.SprintDurationMs;
