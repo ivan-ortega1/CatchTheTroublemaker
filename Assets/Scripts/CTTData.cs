@@ -167,6 +167,15 @@ namespace CatchTheTroublemaker
     }
 
     [Serializable]
+    public class CTTActiveEvent
+    {
+        public string type; // earthquake | chucky
+        public long endsInMs;
+        public float x; // for chucky
+        public float y;
+    }
+
+    [Serializable]
     public class CTTState
     {
         public string status;
@@ -180,6 +189,7 @@ namespace CatchTheTroublemaker
         public CTTHappyMeal[] happyMeals;
         public CTTPlayer[] players;
         public CTTEvent[] events;
+        public CTTActiveEvent activeEvent;
         public CTTResult result;
         public CTTMap map;
         public CTTLobby lobby;

@@ -76,7 +76,7 @@ namespace CatchTheTroublemaker
         private Canvas canvas;
         private RectTransform homePanel, lobbyPanel, hudPanel, resultPanel, pausePanel;
         private Text toast, homeStatus, lobbyCodeCaption, lobbyCode, lobbyPlayers, lobbyNames, lobbyHint, familyCaption, familyHint, hudRole, hudLives;
-        private Text hudTimer, hudScoreA, hudScoreB, hudSprint, hudFreeze, hudBoost, hudSlow, resultTitle, resultReason, resultStats;
+        private Text hudTimer, hudScoreA, hudScoreB, hudSprint, hudFreeze, hudBoost, hudSlow, resultTitle, resultReason, resultStats, eventBanner;
         private Text spectatorHint;
         private float lastGhostIn;
         private RectTransform sprintButtonRect, freezeButtonRect;
@@ -425,6 +425,10 @@ namespace CatchTheTroublemaker
                 new Vector2(1f, 1f), new Vector2(320, 50), new Vector2(-170, -290));
             hudSlow = CttUi.LabelAt(hudPanel, "Slow", "", 24, CttUi.Accent2,
                 new Vector2(1f, 1f), new Vector2(320, 50), new Vector2(-170, -340));
+
+            eventBanner = CttUi.LabelAt(hudPanel, "EventBanner", "", 30, new Color(1f, 0.92f, 0.55f, 1f),
+                new Vector2(0.5f, 1f), new Vector2(900, 56), new Vector2(0, -132));
+            eventBanner.gameObject.SetActive(false);
 
             CttUi.LabelAt(hudPanel, "Hint", CTTConfig.Tr("moveHint", lang), 20, CttUi.Muted,
                 new Vector2(0.5f, 0f), new Vector2(1400, 40), new Vector2(0, 38));
@@ -859,6 +863,22 @@ namespace CatchTheTroublemaker
                     ? CTTConfig.Tr("mealSlow", lang) + " "
                         + (Mathf.Max(0f, me.slowIn) / 1000f).ToString("0.0") + "s"
                     : "";
+            }
+            if (eventBanner != null)
+            {
+                CTTActiveEvent ev = snapshot.activeEvent;
+                if (ev == null || string.IsNullOrEmpty(ev.type))
+                {
+                    eventBanner.gameObject.SetActive(false);
+                }
+                else
+                {
+                    string name = ev.type == "earthquake" ? CTTConfig.Tr("eventEarthquake", lang) : CTTConfig.Tr("eventChucky", lang);
+                    float left = Mathf.Max(0f, ev.endsInMs / 1000f);
+                    eventBanner.text = name + "  -  "+ CTTConfig.Tr("eventEndsIn", lang) + " " + left.ToString("0") + "s";
+                    eventBanner.color = ev.type == "chucky" ? new Color(1f, 0.45f, 0.45f, 1f) : new Color(1f, 0.92f, 0.55f, 1f);
+                    eventBanner.gameObject.SetActive(true);
+                }
             }
         }
 

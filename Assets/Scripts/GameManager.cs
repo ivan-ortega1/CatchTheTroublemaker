@@ -104,7 +104,8 @@ namespace CatchTheTroublemaker
 
             CttSfx sfx = GetComponent<CttSfx>();
             if (sfx == null) sfx = gameObject.AddComponent<CttSfx>();
-            sfx.Configure(hoverClip, pressClip, coinClip, freezeClips, mealClip);
+            AudioClip chuckyLoop = Resources.Load<AudioClip>("CTTEvents/SFX_ChuckyMurderLaughLoop");
+            sfx.Configure(hoverClip, pressClip, coinClip, freezeClips, mealClip, chuckyLoop);
 
             if (ui == null || board == null || playerInput == null)
             {
@@ -215,6 +216,7 @@ namespace CatchTheTroublemaker
         private void SetPhase(GamePhase phase)
         {
             Phase = phase;
+            if (phase != GamePhase.Playing) CttSfx.Instance?.SetChuckyLoop(false);
             afterResume = null;
             playedEvents.Clear();
             SetPaused(false, false);
@@ -507,6 +509,7 @@ namespace CatchTheTroublemaker
                 float ghostIn = localGrounded ? Mathf.Max(0f, ghostAt - Time.unscaledTime) : 0f;
                 bool spectating = localGrounded && ghostIn <= 0f;
                 board.SetSpectator(spectating);
+                CttSfx.Instance?.SetChuckyLoop(snapshot.activeEvent != null && snapshot.activeEvent.type == "chucky");
                 if (!spectating) board.SetFollowTarget(PlayerId);
                 board.ApplyState(snapshot);
                 ui.UpdateHud(snapshot, PlayerId, spectating, ghostIn);

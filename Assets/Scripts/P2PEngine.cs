@@ -66,6 +66,14 @@ namespace CatchTheTroublemaker
         public const int HappyMealVenenousLivesLoss = 1;
         public const float HappyMealVenenousSpeedMultiplier = 0.8f;
         public const float HappyMealBotSeekRadius = 6f;
+
+        // Random match events (deterministic).
+        public const int EventMinMs = 35000;
+        public const int EventMaxMs = 70000;
+        public const int EventDurationMs = 60000;
+        public const float EarthquakeSpeedMultiplier = 0.55f;
+        public const float ChuckySpeed = 3.2f;
+        public const float ChuckyKillRadius = 0.85f;
         public const int MaxEvents = 24;
 
         public static string[] RoleOrder => CTTConfig.RoleOrder;
@@ -175,6 +183,7 @@ namespace CatchTheTroublemaker
         private uint rng;
         private uint itemRng;
         private uint venomRng;
+        private uint eventRng;
         private CTTFreezeRay freezeRay;
         private long nextFreezeRayAt;
         private int nextCoinId = 1;
@@ -185,6 +194,14 @@ namespace CatchTheTroublemaker
         private string lastCaughtId;
         private CTTStats stats = new CTTStats();
         private MatchResult result;
+
+        // Random temporary events.
+        private string activeEventType; // null | earthquake | chucky
+        private long activeEventUntil;
+        private long nextEventAt;
+        private float chuckyX, chuckyY;
+        private float chuckyIntentX, chuckyIntentY;
+        private long chuckyNextThink;
 
         public string Status => status;
         public bool Finished => result != null;
@@ -211,9 +228,11 @@ namespace CatchTheTroublemaker
             rng = seed ^ 0x9e3779b9u;
             itemRng = seed ^ 0x51f0e7a3u;
             venomRng = seed ^ 0x2f4d7b19u;
+            eventRng = seed ^ 0xA53C91D7u;
             ScheduleFreezeRay(now, true);
             for (int slot = 0; slot < P2PConfig.HappyMealMaxItems; slot++)
                 ScheduleHappyMeal(now, true, slot);
+            ScheduleNextEvent(now);
 
             foreach (P2PHuman human in humans) players.Add(MakePlayer(human));
             foreach (string role in P2PConfig.RoleOrder)
@@ -299,6 +318,167 @@ namespace CatchTheTroublemaker
         {
             if (c < 0 || r < 0 || c >= m.cols || r >= m.rows) return true;
             return m.tiles[Index(c, r, m.cols)] == 1;
+        }
+        private double RandEvent()
+        {
+            unchecked
+            {
+                eventRng += 0x6d2b79f5u;
+                uint t = eventRng;
+                t = (t ^ (t >> 15)) * (1u | t);
+                t ^= t + ((t ^ (t >> 7)) * (61u | t));
+                return ((t ^ (t >> 14)) & 0xffffffffu) / 4294967296.0;
+            }
+        }
+
+        private void ScheduleNextEvent(long now)
+        {
+            nextEventAt = now + P2PConfig.EventMinMs
+                + (long)(RandEvent() * (P2PConfig.EventMaxMs - P2PConfig.EventMinMs));
+        }
+
+        private bool IsEventActive(string type, long now) => activeEventType == type && now < activeEventUntil;
+
+        private void StartRandomEvent(long now)
+        {
+            activeEventType = RandEvent() < 0.5 ? "earthquake" : "chucky";
+            activeEventUntil = now + P2PConfig.EventDurationMs;
+            if (activeEventType == "chucky") SpawnChucky(now);
+            events.Add("eventStart|" + activeEventType + "|" + activeEventUntil + "|" + now);
+        }
+
+        private void SpawnChucky(long now)
+        {
+            int chosen = -1;
+            for (int attempt = 0; attempt < 30; attempt++)
+            {
+                if (spawnable.Count == 0) break;
+                int idx = spawnable[(int)(RandEvent() * spawnable.Count)];
+                float x = (idx % map.cols) + 0.5f;
+                float y = (idx / map.cols) + 0.5f;
+                bool near = false;
+                foreach (Player p in players)
+                {
+                    if (p.eliminated) continue;
+                    if (Dist(p.x, p.y, x, y) < 6f) { near = true; break; }
+                }
+                if (!near) { chosen = idx; break; }
+                if (chosen < 0) chosen = idx;
+            }
+            if (chosen < 0)
+            {
+                Vector2 fallback = SpawnOf("motherB");
+                chuckyX = fallback.x; chuckyY = fallback.y;
+            }
+            else
+            {
+                chuckyX = (chosen % map.cols) + 0.5f;
+                chuckyY = (chosen / map.cols) + 0.5f;
+            }
+            chuckyIntentX = 0f; chuckyIntentY = 0f; chuckyNextThink = 0L;
+        }
+
+        private void EndActiveEvent(long now)
+        {
+            if (activeEventType == null) return;
+            events.Add("eventEnd|" + activeEventType + "|" + now);
+            activeEventType = null;
+            activeEventUntil = 0L;
+            chuckyIntentX = chuckyIntentY = 0f;
+            ScheduleNextEvent(now);
+        }
+
+        private void UpdateActiveEvent(long now)
+        {
+            if (activeEventType != null)
+            {
+                if (now >= activeEventUntil) EndActiveEvent(now);
+                return;
+            }
+            if (nextEventAt == 0) { ScheduleNextEvent(now); return; }
+            if (now >= nextEventAt) StartRandomEvent(now);
+        }
+
+        private void ThinkChucky(long now)
+        {
+            if (activeEventType != "chucky") return;
+            if (now < chuckyNextThink) return;
+            chuckyNextThink = now + 250 + (int)(RandEvent() * 120);
+
+            Player target = null;
+            float best = float.PositiveInfinity;
+            foreach (Player p in players)
+            {
+                if (p.eliminated || now < p.respawnAt) continue;
+                float d = Dist(chuckyX, chuckyY, p.x, p.y);
+                if (d < best) { best = d; target = p; }
+            }
+            if (target == null) { chuckyIntentX = chuckyIntentY = 0f; return; }
+            Player proxy = new Player { x = chuckyX, y = chuckyY };
+            Vector2 step = FirstStep(proxy, target);
+            chuckyIntentX = step.x;
+            chuckyIntentY = step.y;
+        }
+
+        private void MoveChucky(float dt)
+        {
+            if (activeEventType != "chucky") return;
+            float speed = P2PConfig.ChuckySpeed;
+            float nx = chuckyX + chuckyIntentX * speed * dt;
+            float ny = chuckyY + chuckyIntentY * speed * dt;
+            const float r = 0.35f;
+            if (!Blocked(map, nx, ny, r)) { chuckyX = nx; chuckyY = ny; }
+            else
+            {
+                if (!Blocked(map, nx, chuckyY, r)) chuckyX = nx;
+                if (!Blocked(map, chuckyX, ny, r)) chuckyY = ny;
+            }
+            chuckyX = Mathf.Clamp(chuckyX, 1.5f, map.cols - 1.5f);
+            chuckyY = Mathf.Clamp(chuckyY, 1.5f, map.rows - 1.5f);
+        }
+
+        private void KillByChucky(Player p, long now)
+        {
+            if (p == null || p.eliminated || now < p.respawnAt) return;
+            if (p.team == "troublemakers")
+            {
+                int dropped = p.coins;
+                p.coins = 0;
+                p.lives = 0;
+                p.eliminated = true;
+                p.respawnAt = long.MaxValue / 4;
+                p.intentX = p.intentY = 0f;
+                p.frozenUntil = 0L; p.boostUntil = 0L; p.slowUntil = 0L;
+                if (p.hasFreezeRay) { p.hasFreezeRay = false; p.useHeld = false; ScheduleFreezeRay(now); }
+                for (int i = 0; i < dropped; i++) respawns.Add(now + 200 + i * 45);
+                lastCaughtId = p.id;
+                events.Add("chuckyKill|" + p.id + "|" + p.family + "|" + dropped + "|" + p.x + "|" + p.y + "|" + now);
+            }
+            else
+            {
+                p.eliminated = true;
+                p.respawnAt = long.MaxValue / 4;
+                p.intentX = p.intentY = 0f;
+                p.sprintHeld = false; p.useHeld = false;
+                p.frozenUntil = 0L; p.boostUntil = 0L; p.slowUntil = 0L;
+                if (p.hasFreezeRay) { p.hasFreezeRay = false; ScheduleFreezeRay(now); }
+                events.Add("chuckyKill|" + p.id + "|" + p.family + "|0|" + p.x + "|" + p.y + "|" + now);
+            }
+            CheckWin(now);
+        }
+
+        private void ResolveChuckyKills(long now)
+        {
+            if (activeEventType != "chucky" || result != null) return;
+            foreach (Player p in players)
+            {
+                if (p.eliminated || now < p.respawnAt) continue;
+                if (Dist(chuckyX, chuckyY, p.x, p.y) <= P2PConfig.ChuckyKillRadius)
+                {
+                    KillByChucky(p, now);
+                    if (result != null) return;
+                }
+            }
         }
 
         private static int[] FloodFill(Map map, int startC, int startR)
@@ -1124,6 +1304,7 @@ namespace CatchTheTroublemaker
         {
             if (status != "playing") return;
             tickCount++;
+            UpdateActiveEvent(now);
 
             for (int i = respawns.Count - 1; i >= 0; i--)
             {
@@ -1158,6 +1339,7 @@ namespace CatchTheTroublemaker
                     : 1f;
                 if (now < p.boostUntil) mult *= P2PConfig.HappyMealSpeedMultiplier;
                 if (now < p.slowUntil) mult *= P2PConfig.HappyMealVenenousSpeedMultiplier;
+                if (IsEventActive("earthquake", now)) mult *= P2PConfig.EarthquakeSpeedMultiplier;
                 float speed = (p.team == "parents" ? P2PConfig.SpeedParents : P2PConfig.SpeedTroublemakers) * mult;
                 Move(p, p.intentX, p.intentY, speed, dt);
             }
@@ -1184,6 +1366,15 @@ namespace CatchTheTroublemaker
                     PickupHappyMeal(p, meal, now);
                     break;
                 }
+            }
+
+            // Chucky event: slow killer NPC that can one-hit any character.
+            if (IsEventActive("chucky", now))
+            {
+                ThinkChucky(now);
+                MoveChucky(dt);
+                ResolveChuckyKills(now);
+                if (result != null) return;
             }
 
             foreach (Player p in players)
@@ -1281,6 +1472,26 @@ namespace CatchTheTroublemaker
                 Finish("parents", Find(lastCatcherId), "both troublemakers were grounded", now);
                 return;
             }
+
+            // Event rule: if all parents of one family die, that family's troublemaker wins.
+            foreach (string family in new[] { "A", "B" })
+            {
+                bool anyParentAlive = false;
+                foreach (Player p in players)
+                    if (p.team == "parents" && p.family == family && !p.eliminated) { anyParentAlive = true; break; }
+                if (!anyParentAlive)
+                {
+                    Player child = null;
+                    foreach (Player p in players)
+                        if (p.team == "troublemakers" && p.family == family) { child = p; break; }
+                    if (child != null)
+                    {
+                        Finish("troublemakers", child, "their parents were eliminated", now);
+                        return;
+                    }
+                }
+            }
+
             if (now >= endsAt) Finish("parents", null, "time ran out before the coin goal", now);
         }
 
@@ -1388,6 +1599,13 @@ namespace CatchTheTroublemaker
                 },
                 happyMeals = mealList.ToArray(),
                 players = playerList.ToArray(),
+                activeEvent = activeEventType == null ? null : new CTTActiveEvent
+                {
+                    type = activeEventType,
+                    endsInMs = Math.Max(0L, activeEventUntil - now),
+                    x = Round2(chuckyX),
+                    y = Round2(chuckyY),
+                },
                 result = CttResult,
             };
             if (full)

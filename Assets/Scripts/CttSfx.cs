@@ -19,6 +19,8 @@ namespace CatchTheTroublemaker
         private AudioClip[] freezeClips = System.Array.Empty<AudioClip>();
         private int lastFreezeClip = -1;
         private AudioClip happyMealClip;
+        private AudioSource loopSource;
+        private AudioClip chuckyLoopClip;
 
         private void Awake()
         {
@@ -29,20 +31,26 @@ namespace CatchTheTroublemaker
             source.loop = false;
 
             // Dialogue is on its own source so a UI/coin one-shot cannot cut it off.
+            // A loop source is used for temporary match events (e.g. Chucky laugh).
+            var extras = new List<AudioSource>();
             foreach (AudioSource existing in GetComponents<AudioSource>())
-                if (existing != source) { dialogueSource = existing; break; }
-            if (dialogueSource == null) dialogueSource = gameObject.AddComponent<AudioSource>();
+                if (existing != source) extras.Add(existing);
+            dialogueSource = extras.Count > 0 ? extras[0] : gameObject.AddComponent<AudioSource>();
+            loopSource = extras.Count > 1 ? extras[1] : gameObject.AddComponent<AudioSource>();
             dialogueSource.playOnAwake = false;
             dialogueSource.loop = false;
+            loopSource.playOnAwake = false;
+            loopSource.loop = true;
         }
 
         public void Configure(AudioClip hoverClip, AudioClip pressClip, AudioClip coinClip,
-            AudioClip[] freeze = null, AudioClip mealClip = null)
+            AudioClip[] freeze = null, AudioClip mealClip = null, AudioClip chuckyLoop = null)
         {
             hover = hoverClip;
             press = pressClip;
             coin = coinClip;
             happyMealClip = mealClip;
+            chuckyLoopClip = chuckyLoop;
             var clips = new List<AudioClip>();
             if (freeze != null)
                 foreach (AudioClip clip in freeze)
@@ -84,6 +92,24 @@ namespace CatchTheTroublemaker
         public void StopDialogue()
         {
             if (dialogueSource != null) dialogueSource.Stop();
+        }
+
+        public void SetChuckyLoop(bool on)
+        {
+            if (loopSource == null) return;
+            if (on)
+            {
+                if (chuckyLoopClip == null)
+                    chuckyLoopClip = Resources.Load<AudioClip>("CTTEvents/SFX_ChuckyMurderLaughLoop");
+                if (chuckyLoopClip == null) return;
+                if (loopSource.isPlaying && loopSource.clip == chuckyLoopClip) return;
+                loopSource.clip = chuckyLoopClip;
+                loopSource.Play();
+            }
+            else
+            {
+                if (loopSource.clip == chuckyLoopClip) loopSource.Stop();
+            }
         }
 
         private void Play(AudioClip clip)

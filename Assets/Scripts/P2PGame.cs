@@ -1028,6 +1028,31 @@ namespace CatchTheTroublemaker
                     result.Add(evt);
                     continue;
                 }
+                if (evt.type == "eventStart")
+                {
+                    // eventStart|type|endsAt|now
+                    evt.id = p[1];
+                    if (p.Length > 3) long.TryParse(p[3], out evt.now);
+                    result.Add(evt);
+                    continue;
+                }
+                if (evt.type == "eventEnd")
+                {
+                    // eventEnd|type|now
+                    evt.id = p[1];
+                    if (p.Length > 2) long.TryParse(p[2], out evt.now);
+                    result.Add(evt);
+                    continue;
+                }
+                if (evt.type == "chuckyKill" || evt.type == "quit")
+                {
+                    // type|id|family|dropped|x|y|now
+                    if (p.Length > 4) float.TryParse(p[4], out evt.x);
+                    if (p.Length > 5) float.TryParse(p[5], out evt.y);
+                    if (p.Length > 6) long.TryParse(p[6], out evt.now);
+                    result.Add(evt);
+                    continue;
+                }
                 if (evt.type == "happyMealPickup")
                 {
                     // happyMealPickup|id|x|y|livesDelta|now|venenous|livesLeft|killed

@@ -29,6 +29,9 @@ namespace CatchTheTroublemaker
         private readonly Dictionary<string, PlayerView> players = new Dictionary<string, PlayerView>();
         private SpriteRenderer freezeRayView;
         private readonly List<SpriteRenderer> happyMealViews = new List<SpriteRenderer>();
+        private SpriteRenderer effectOverlay;
+        private SpriteRenderer chuckyView;
+        private string activeEventType;
 
         [Header("Freeze Ray")]
         [Tooltip("Assets/Sprites/Items/SPR_FreezeRay.png, wired by Setup Scene.")]
@@ -44,6 +47,10 @@ namespace CatchTheTroublemaker
         [Header("Happy Meal")]
         [Tooltip("Assets/Sprites/Items/SPR_HappyMeal.png, wired by Setup Scene.")]
         public Sprite happyMealSprite;
+
+        [Header("Events")]
+        [Tooltip("Optional: Chucky murder sprite. Loaded from Resources/CTTEvents if null.")]
+        public Sprite chuckySprite;
 
         private int cols = 1;
         private int rows = 1;
@@ -151,6 +158,9 @@ namespace CatchTheTroublemaker
             foreach (var coin in coinViews) if (coin != null) coin.gameObject.SetActive(false);
             if (freezeRayView != null) freezeRayView.gameObject.SetActive(false);
             foreach (var meal in happyMealViews) if (meal != null) meal.gameObject.SetActive(false);
+            if (chuckyView != null) chuckyView.gameObject.SetActive(false);
+            if (effectOverlay != null) effectOverlay.gameObject.SetActive(false);
+            activeEventType = null;
             foreach (var beam in rayBeams) if (beam != null) Destroy(beam.gameObject);
             rayBeams.Clear();
             rayExpires.Clear();
@@ -194,23 +204,23 @@ namespace CatchTheTroublemaker
             UpdateFreezeRay(snapshot.freezeRay);
             UpdateHappyMeals(snapshot.happyMeals);
             UpdatePlayers(snapshot.players);
+            UpdateEventVisuals(snapshot.activeEvent);
+            UpdateEffectOverlay(snapshot);
         }
+
+        private string currentTiles = "";
 
         private void RebuildMap()
         {
             ReleaseMapAssets();
             if (mapRenderer == null || cols <= 0 || rows <= 0) return;
 
-            mapTexture = CTTDraw.BuildMap(new CTTMap { cols = cols, rows = rows, tiles = CurrentTiles(), theme = mapTheme }, highContrast);
+            mapTexture = CTTDraw.BuildMap(new CTTMap { cols = cols, rows = rows, tiles = currentTiles, theme = mapTheme }, highContrast);
             mapSprite = Sprite.Create(mapTexture,
                 new Rect(0, 0, mapTexture.width, mapTexture.height),
                 new Vector2(0.5f, 0.5f), pixelsPerTile);
             mapRenderer.sprite = mapSprite;
         }
-
-        // CTTDraw.BuildMap only reads cols/rows/tiles, so store the raw tiles separately.
-        private string currentTiles = "";
-        private string CurrentTiles() => currentTiles;
 
         private void ReleaseMapAssets()
         {
@@ -334,6 +344,81 @@ namespace CatchTheTroublemaker
             Vector3 centre = (drawn.bounds.min + drawn.bounds.max) * 0.5f * scale;
             freezeRayView.transform.position = TileToWorld(item.x, item.y) - centre;
             freezeRayView.gameObject.SetActive(true);
+        }
+
+        private void EnsureChuckySprite()
+        {
+            if (chuckySprite != null) return;
+            Sprite[] sprites = Resources.LoadAll<Sprite>("CTTEvents/SPR_ChuckyMurder");
+            if (sprites != null && sprites.Length > 0) chuckySprite = sprites[0];
+        }
+
+        private void UpdateEventVisuals(CTTActiveEvent evt)
+        {
+            activeEventType = evt == null ? null : evt.type;
+            if (evt == null || evt.type != "chucky")
+            {
+                if (chuckyView != null) chuckyView.gameObject.SetActive(false);
+                return;
+            }
+            EnsureChuckySprite();
+            if (chuckyView == null)
+            {
+                var go = new GameObject("Chucky", typeof(SpriteRenderer));
+                go.transform.SetParent(transform, false);
+                chuckyView = go.GetComponent<SpriteRenderer>();
+                chuckyView.sharedMaterial = CTTDraw.SpriteMaterial;
+                chuckyView.sortingOrder = 6;
+            }
+            Sprite drawn = chuckySprite != null ? chuckySprite : CTTDraw.Shape("triangle");
+            chuckyView.sprite = drawn;
+            chuckyView.color = chuckySprite != null ? Color.white : new Color(0.85f, 0.2f, 0.2f, 1f);
+            float scale = chuckySprite != null && drawn.bounds.size.x > 0.01f ? 1.1f / drawn.bounds.size.x : 0.9f;
+            chuckyView.transform.localScale = Vector3.one * scale;
+            Vector3 centre = (drawn.bounds.min + drawn.bounds.max) * 0.5f * scale;
+            chuckyView.transform.position = TileToWorld(evt.x, evt.y) - centre;
+            chuckyView.gameObject.SetActive(true);
+        }
+
+        private void UpdateEffectOverlay(CTTState snapshot)
+        {
+            Camera cam = Camera.main;
+            CTTPlayer me = null;
+            if (snapshot.players != null && !string.IsNullOrEmpty(followId))
+                foreach (CTTPlayer p in snapshot.players) if (p.id == followId) { me = p; break; }
+            bool boost = me != null && me.boosted && !me.eliminated && me.respawnIn <= 0f;
+            bool slow = me != null && me.slowed && !me.eliminated && me.respawnIn <= 0f;
+            bool quake = snapshot.activeEvent != null && snapshot.activeEvent.type == "earthquake";
+
+            // Boost/venom are player-specific; earthquake tint applies to everyone.
+            if (!boost && !slow && !quake)
+            {
+                if (effectOverlay != null) effectOverlay.gameObject.SetActive(false);
+                return;
+            }
+            if (effectOverlay == null)
+            {
+                var go = new GameObject("EffectOverlay", typeof(SpriteRenderer));
+                go.transform.SetParent(transform, false);
+                effectOverlay = go.GetComponent<SpriteRenderer>();
+                effectOverlay.sharedMaterial = CTTDraw.SpriteMaterial;
+                effectOverlay.sprite = CTTDraw.Shape("square");
+                effectOverlay.sortingOrder = 50;
+            }
+
+            // Priority: venom (green) > speed boost (yellow) > earthquake (brown tint).
+            Color tint;
+            if (slow) tint = new Color(0.35f, 1f, 0.35f, 0.18f);
+            else if (boost) tint = new Color(1f, 0.92f, 0.2f, 0.18f);
+            else tint = new Color(0.7f, 0.45f, 0.2f, 0.12f);
+            effectOverlay.color = tint;
+
+            float h = cam != null ? cam.orthographicSize * 2f : 20f;
+            float w = h * (cam != null ? cam.aspect : 1.77f);
+            effectOverlay.transform.localScale = new Vector3(w + 2f, h + 2f, 1f);
+            Vector3 pos = cam != null ? cam.transform.position : Vector3.zero;
+            effectOverlay.transform.position = new Vector3(pos.x, pos.y, -0.5f);
+            effectOverlay.gameObject.SetActive(true);
         }
 
         /// <summary>
@@ -632,6 +717,22 @@ namespace CatchTheTroublemaker
         {
             Camera main = Camera.main;
             if (main == null) return;
+            if (effectOverlay != null && effectOverlay.gameObject.activeSelf)
+            {
+                float h = main.orthographicSize * 2f;
+                float w = h * main.aspect;
+                effectOverlay.transform.localScale = new Vector3(w + 2f, h + 2f, 1f);
+                Vector3 p = main.transform.position;
+                effectOverlay.transform.position = new Vector3(p.x, p.y, -0.5f);
+            }
+            if (effectOverlay != null && effectOverlay.gameObject.activeSelf)
+            {
+                float h = main.orthographicSize * 2f;
+                float w = h * main.aspect;
+                effectOverlay.transform.localScale = new Vector3(w + 2f, h + 2f, 1f);
+                Vector3 p = main.transform.position;
+                effectOverlay.transform.position = new Vector3(p.x, p.y, -0.5f);
+            }
 
             main.orthographic = true;
             main.orthographicSize = spectator ? cameraSize / freeZoom : cameraSize;
