@@ -427,11 +427,11 @@ namespace CatchTheTroublemaker
             float nx = chuckyX + chuckyIntentX * speed * dt;
             float ny = chuckyY + chuckyIntentY * speed * dt;
             const float r = 0.35f;
-            if (!Blocked(map, nx, ny, r)) { chuckyX = nx; chuckyY = ny; }
+            if (CanStand(map, nx, ny, r)) { chuckyX = nx; chuckyY = ny; }
             else
             {
-                if (!Blocked(map, nx, chuckyY, r)) chuckyX = nx;
-                if (!Blocked(map, chuckyX, ny, r)) chuckyY = ny;
+                if (CanStand(map, nx, chuckyY, r)) chuckyX = nx;
+                if (CanStand(map, chuckyX, ny, r)) chuckyY = ny;
             }
             chuckyX = Mathf.Clamp(chuckyX, 1.5f, map.cols - 1.5f);
             chuckyY = Mathf.Clamp(chuckyY, 1.5f, map.rows - 1.5f);
