@@ -48,6 +48,7 @@ namespace CatchTheTroublemaker
         private int cols = 1;
         private int rows = 1;
         private string mapKey = "";
+        private string mapTheme = "urban";
         private bool highContrast;
         private string followId;
         private string[] familyIds = System.Array.Empty<string>();
@@ -175,13 +176,14 @@ namespace CatchTheTroublemaker
             CTTMap map = snapshot.map;
             if (map != null && map.cols > 0 && map.rows > 0 && !string.IsNullOrEmpty(map.tiles))
             {
-                string key = map.cols + "x" + map.rows + ":" + map.tiles;
+                string key = map.cols + "x" + map.rows + ":" + (map.theme ?? "") + ":" + map.tiles;
                 if (key != mapKey)
                 {
                     mapKey = key;
                     cols = map.cols;
                     rows = map.rows;
                     currentTiles = map.tiles;
+                    mapTheme = string.IsNullOrEmpty(map.theme) ? "urban" : map.theme;
                     if (spectator) freeCameraTarget = TileToWorld(cols * 0.5f, rows * 0.5f);
                     RebuildMap();
                 }
@@ -199,7 +201,7 @@ namespace CatchTheTroublemaker
             ReleaseMapAssets();
             if (mapRenderer == null || cols <= 0 || rows <= 0) return;
 
-            mapTexture = CTTDraw.BuildMap(new CTTMap { cols = cols, rows = rows, tiles = CurrentTiles() }, highContrast);
+            mapTexture = CTTDraw.BuildMap(new CTTMap { cols = cols, rows = rows, tiles = CurrentTiles(), theme = mapTheme }, highContrast);
             mapSprite = Sprite.Create(mapTexture,
                 new Rect(0, 0, mapTexture.width, mapTexture.height),
                 new Vector2(0.5f, 0.5f), pixelsPerTile);

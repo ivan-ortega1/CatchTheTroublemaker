@@ -115,6 +115,7 @@ namespace CatchTheTroublemaker
             public int cols, rows;
             public int[] tiles;
             public int[] reachable;
+            public string theme;
         }
 
         private sealed class Player
@@ -326,6 +327,18 @@ namespace CatchTheTroublemaker
             return seen;
         }
 
+        private static readonly string[] MapThemes =
+        {
+            "urban", "rural", "park", "spring", "summer", "autumn", "winter",
+        };
+
+        private static string PickTheme(uint seed)
+        {
+            // Deterministic per match; same seed => same theme on all peers.
+            uint mixed = unchecked(seed ^ 0xB5297A4Du);
+            return MapThemes[(int)(mixed % (uint)MapThemes.Length)];
+        }
+
         private static Map GenerateMap(uint seed)
         {
             var randSeed = seed;
@@ -372,7 +385,13 @@ namespace CatchTheTroublemaker
                 placed++;
             }
 
-            var map = new Map { cols = P2PConfig.Cols, rows = P2PConfig.Rows, tiles = tiles };
+            var map = new Map
+            {
+                cols = P2PConfig.Cols,
+                rows = P2PConfig.Rows,
+                tiles = tiles,
+                theme = PickTheme(seed),
+            };
             Vector2 start = P2PConfig.SpawnFor("fatherA");
             map.reachable = FloodFill(map, Mathf.FloorToInt(start.x), Mathf.FloorToInt(start.y));
             return map;
@@ -1375,7 +1394,7 @@ namespace CatchTheTroublemaker
             {
                 var tiles = new char[map.tiles.Length];
                 for (int i = 0; i < map.tiles.Length; i++) tiles[i] = map.tiles[i] == 1 ? '1' : '0';
-                snap.map = new CTTMap { cols = map.cols, rows = map.rows, tiles = new string(tiles) };
+                snap.map = new CTTMap { cols = map.cols, rows = map.rows, tiles = new string(tiles), theme = map.theme };
             }
             return snap;
         }

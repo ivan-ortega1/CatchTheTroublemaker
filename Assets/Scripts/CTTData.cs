@@ -19,6 +19,7 @@ namespace CatchTheTroublemaker
         public int cols;
         public int rows;
         public string tiles;
+        public string theme; // e.g. urban, rural, park, spring, summer, autumn, winter
     }
 
     [Serializable]

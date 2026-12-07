@@ -11,12 +11,13 @@ namespace CatchTheTroublemaker
         private static Font cachedFont;
         private static bool fontSearched;
 
-        public static Color Background => CTTConfig.Parse("#171129");
-        public static Color Panel => CTTConfig.Parse("#2e2148");
-        public static Color Accent => CTTConfig.Parse("#ffd166");
-        public static Color Accent2 => CTTConfig.Parse("#5fd6c5");
-        public static Color Muted => CTTConfig.Parse("#cbb9dc");
-        public static Color Danger => CTTConfig.Parse("#ff6b8a");
+        public static Color Background => CTTConfig.Parse("#2b1b5a");
+        public static Color Panel => CTTConfig.Parse("#3a2a72");
+        public static Color Accent => CTTConfig.Parse("#ffd84a");
+        public static Color Accent2 => CTTConfig.Parse("#63e6c8");
+        public static Color Muted => CTTConfig.Parse("#e8dcff");
+        public static Color Danger => CTTConfig.Parse("#ff5f87");
+        public static Color Ink => CTTConfig.Parse("#1a1230");
 
         /// <summary>Uses the project font assigned by UIManager before any label is built.</summary>
         public static void SetFont(Font font)
@@ -67,6 +68,9 @@ namespace CatchTheTroublemaker
             Stretch(rt);
             var image = rt.gameObject.AddComponent<Image>();
             image.color = color;
+            var outline = rt.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.08f, 0.05f, 0.12f, 0.95f);
+            outline.effectDistance = new Vector2(3f, -3f);
             return rt;
         }
 
@@ -121,10 +125,10 @@ namespace CatchTheTroublemaker
             image.color = color;
             var button = rt.gameObject.AddComponent<Button>();
             var colors = button.colors;
-            colors.highlightedColor = Color.Lerp(color, Color.white, 0.25f);
-            colors.pressedColor = Color.Lerp(color, Color.black, 0.2f);
-            colors.disabledColor = new Color(0.35f, 0.38f, 0.5f, 0.8f);
-            colors.fadeDuration = 0.08f;
+            colors.highlightedColor = Color.Lerp(color, Color.white, 0.18f);
+            colors.pressedColor = Color.Lerp(color, Color.black, 0.18f);
+            colors.disabledColor = new Color(0.45f, 0.45f, 0.55f, 0.85f);
+            colors.fadeDuration = 0.06f;
             button.colors = colors;
 
             // Shared UI feedback for every button built by the UI factory.
@@ -133,14 +137,20 @@ namespace CatchTheTroublemaker
             var trigger = rt.gameObject.AddComponent<EventTrigger>();
             trigger.triggers.Add(enter);
 
+            var outline = rt.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.1f, 0.07f, 0.16f, 0.95f);
+            outline.effectDistance = new Vector2(3f, -3f);
             var shadow = rt.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.28f);
-            shadow.effectDistance = new Vector2(2f, -2f);
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.22f);
+            shadow.effectDistance = new Vector2(4f, -4f);
             CttUiMotion.Attach(rt.gameObject);
 
             button.onClick.AddListener(() => CttSfx.Instance?.PlayPress());
             if (onClick != null) button.onClick.AddListener(() => onClick());
-            Label(rt, "Caption", text, fontSize, Color.white);
+            var caption = Label(rt, "Caption", text, fontSize, Color.white);
+            var capOutline = caption.gameObject.AddComponent<Outline>();
+            capOutline.effectColor = new Color(0.12f, 0.08f, 0.18f, 0.85f);
+            capOutline.effectDistance = new Vector2(1f, -1f);
             return button;
         }
 

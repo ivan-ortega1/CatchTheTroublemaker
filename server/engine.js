@@ -59,6 +59,12 @@ export function floodFill(map, startC, startR) {
   return seen;
 }
 
+const MAP_THEMES = ['urban', 'rural', 'park', 'spring', 'summer', 'autumn', 'winter'];
+
+export function pickMapTheme(seed) {
+  return MAP_THEMES[((seed ^ 0xb5297a4d) >>> 0) % MAP_THEMES.length];
+}
+
 export function generateMap(seed) {
   const { cols, rows, obstacles } = CONFIG.map;
   const rand = mulberry32(seed);
@@ -103,7 +109,7 @@ export function generateMap(seed) {
     placed++;
   }
 
-  const map = { cols, rows, tiles: Array.from(tiles) };
+  const map = { cols, rows, tiles: Array.from(tiles), theme: pickMapTheme(seed) };
   const start = spawnFor('fatherA');
   map.reachable = floodFill(map, Math.floor(start.x), Math.floor(start.y));
   return map;
@@ -1010,6 +1016,7 @@ export class Match {
         cols: this.map.cols,
         rows: this.map.rows,
         tiles: this.map.tiles.join(''),
+        theme: this.map.theme || 'urban',
       };
     }
     return snap;

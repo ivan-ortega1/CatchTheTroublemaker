@@ -1019,36 +1019,85 @@ function draw(now) {
   const oy = H / 2 - centerY * scale;
   state.view = { scale, ox, oy };
 
+  const theme = (state.map.theme || 'urban').toLowerCase();
+  const palettes = {
+    urban:  { sky1:'#9fd7ff', sky2:'#dff4ff', floorA:'#bfc7d6', floorB:'#aeb8ca', wall:'#6a74a8', wallTop:'#9aa6de', line:'#3a416e', accent:'#ffe06a', accent2:'#7ad7ff' },
+    rural:  { sky1:'#9be7ff', sky2:'#e8fbff', floorA:'#8fd86a', floorB:'#7ac857', wall:'#c96a3a', wallTop:'#f0a06a', line:'#7a3518', accent:'#fff59a', accent2:'#ffb3d1' },
+    park:   { sky1:'#8fe3ff', sky2:'#e9fbff', floorA:'#7edc78', floorB:'#66c766', wall:'#4fa85a', wallTop:'#8be08a', line:'#2f6f3a', accent:'#ff9ad1', accent2:'#ffe36e' },
+    spring: { sky1:'#b9f0ff', sky2:'#fff3fb', floorA:'#97e68a', floorB:'#7fd676', wall:'#7bbf6a', wallTop:'#b8f0a0', line:'#4f8a45', accent:'#ffb3d9', accent2:'#fff08a' },
+    summer: { sky1:'#57c9ff', sky2:'#fff0a8', floorA:'#ffe06a', floorB:'#f6cf4f', wall:'#4ec2d8', wallTop:'#9be8f5', line:'#1f7f9a', accent:'#ff8a7a', accent2:'#7dffb2' },
+    autumn: { sky1:'#ffcf8a', sky2:'#ffe9c8', floorA:'#f2b45e', floorB:'#e39a4a', wall:'#b05a2a', wallTop:'#e08a55', line:'#6f2f18', accent:'#d9483b', accent2:'#ffd166' },
+    winter: { sky1:'#d9f2ff', sky2:'#ffffff', floorA:'#dff3ff', floorB:'#cbe8fb', wall:'#7aa7d8', wallTop:'#c8e6ff', line:'#3f6796', accent:'#ffffff', accent2:'#9ad7ff' },
+  };
+  const pal = palettes[theme] || palettes.urban;
+
   ctx.clearRect(0, 0, W, H);
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#131a3c');
-  bg.addColorStop(1, '#0b0f27');
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, pal.sky1);
+  bg.addColorStop(1, pal.sky2);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  // Tiles: subtle dots on free space, rounded blocks on walls.
-  ctx.fillStyle = 'rgba(255,255,255,0.055)';
+  // Cartoon floor tiles.
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (tiles[r * cols + c] === '1' || tiles[r * cols + c] === 1) continue;
-      ctx.beginPath();
-      ctx.arc(ox + (c + 0.5) * scale, oy + (r + 0.5) * scale, Math.max(1, scale * 0.045), 0, Math.PI * 2);
-      ctx.fill();
+      const x = ox + c * scale;
+      const y = oy + r * scale;
+      ctx.fillStyle = ((c + r) & 1) === 0 ? pal.floorA : pal.floorB;
+      ctx.fillRect(x, y, scale + 0.5, scale + 0.5);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(x + scale * 0.08, y + scale * 0.08, scale * 0.84, scale * 0.18);
+      const hash = (c * 73856093) ^ (r * 19349663);
+      if ((hash & 15) === 0) {
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath(); ctx.arc(x + scale * 0.28, y + scale * 0.72, Math.max(1, scale * 0.06), 0, Math.PI * 2); ctx.fill();
+      } else if ((hash & 15) === 1) {
+        ctx.fillStyle = pal.accent2;
+        ctx.beginPath(); ctx.arc(x + scale * 0.72, y + scale * 0.35, Math.max(1, scale * 0.05), 0, Math.PI * 2); ctx.fill();
+      }
     }
   }
+  // Cartoon walls/props.
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (tiles[r * cols + c] !== '1' && tiles[r * cols + c] !== 1) continue;
       const x = ox + c * scale;
       const y = oy + r * scale;
-      roundRect(ctx, x + scale * 0.06, y + scale * 0.06, scale * 0.88, scale * 0.88, scale * 0.18);
-      ctx.fillStyle = '#2b3768';
+      roundRect(ctx, x + scale * 0.06, y + scale * 0.08, scale * 0.88, scale * 0.86, scale * 0.22);
+      ctx.fillStyle = pal.wall;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(150,175,255,0.18)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = pal.line;
+      ctx.lineWidth = Math.max(1.5, scale * 0.07);
       ctx.stroke();
+      roundRect(ctx, x + scale * 0.14, y + scale * 0.14, scale * 0.72, scale * 0.24, scale * 0.12);
+      ctx.fillStyle = pal.wallTop;
+      ctx.fill();
+      const hash = (c * 91573) ^ (r * 32771);
+      if (theme === 'urban') {
+        ctx.fillStyle = ((hash & 1) === 0) ? pal.accent : pal.accent2;
+        ctx.fillRect(x + scale * 0.28, y + scale * 0.52, scale * 0.14, scale * 0.14);
+        ctx.fillRect(x + scale * 0.58, y + scale * 0.52, scale * 0.14, scale * 0.14);
+      } else if (theme === 'winter') {
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        roundRect(ctx, x + scale * 0.18, y + scale * 0.12, scale * 0.64, scale * 0.18, scale * 0.1); ctx.fill();
+      } else if (theme === 'park' || theme === 'spring' || theme === 'rural') {
+        ctx.fillStyle = pal.accent2;
+        ctx.beginPath(); ctx.arc(x + scale * 0.35, y + scale * 0.58, scale * 0.1, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath(); ctx.arc(x + scale * 0.66, y + scale * 0.66, scale * 0.08, 0, Math.PI*2); ctx.fill();
+      } else if (theme === 'autumn') {
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath(); ctx.arc(x + scale * 0.68, y + scale * 0.62, scale * 0.1, 0, Math.PI*2); ctx.fill();
+      } else if (theme === 'summer') {
+        ctx.fillStyle = pal.accent;
+        ctx.fillRect(x + scale * 0.2, y + scale * 0.56, scale * 0.6, scale * 0.1);
+      }
     }
   }
+  ctx.strokeStyle = pal.line;
+  ctx.lineWidth = Math.max(3, scale * 0.18);
+  ctx.strokeRect(ox + scale * 0.05, oy + scale * 0.05, cols * scale - scale * 0.1, rows * scale - scale * 0.1);
 
   // Coins.
   for (const coin of state.snapshot.coins) {
