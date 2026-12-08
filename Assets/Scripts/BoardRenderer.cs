@@ -717,25 +717,16 @@ namespace CatchTheTroublemaker
         {
             Camera main = Camera.main;
             if (main == null) return;
-            if (effectOverlay != null && effectOverlay.gameObject.activeSelf)
-            {
-                float h = main.orthographicSize * 2f;
-                float w = h * main.aspect;
-                effectOverlay.transform.localScale = new Vector3(w + 2f, h + 2f, 1f);
-                Vector3 p = main.transform.position;
-                effectOverlay.transform.position = new Vector3(p.x, p.y, -0.5f);
-            }
-            if (effectOverlay != null && effectOverlay.gameObject.activeSelf)
-            {
-                float h = main.orthographicSize * 2f;
-                float w = h * main.aspect;
-                effectOverlay.transform.localScale = new Vector3(w + 2f, h + 2f, 1f);
-                Vector3 p = main.transform.position;
-                effectOverlay.transform.position = new Vector3(p.x, p.y, -0.5f);
-            }
 
             main.orthographic = true;
-            main.orthographicSize = spectator ? cameraSize / freeZoom : cameraSize;
+            float baseSize = spectator ? cameraSize / freeZoom : cameraSize;
+            bool quake = activeEventType == "earthquake";
+            if (quake)
+            {
+                // Gentle vision difficulty during earthquake: tiny zoom wobble + camera shake.
+                baseSize *= 1f + (Mathf.PerlinNoise(Time.unscaledTime * 2.2f, 0.3f) - 0.5f) * 0.03f;
+            }
+            main.orthographicSize = baseSize;
 
             Vector3 target;
             if (spectator)
@@ -764,7 +755,25 @@ namespace CatchTheTroublemaker
             Vector3 current = main.transform.position;
             Vector3 next = Vector3.Lerp(current, new Vector3(target.x, target.y, current.z),
                 1f - Mathf.Exp(-cameraSmoothing * Time.unscaledDeltaTime));
+
+            if (quake)
+            {
+                // Mild shake only while earthquake event is active.
+                float t = Time.unscaledTime * 18f;
+                float shake = 0.10f;
+                next.x += (Mathf.PerlinNoise(t, 1.7f) - 0.5f) * 2f * shake;
+                next.y += (Mathf.PerlinNoise(2.3f, t) - 0.5f) * 2f * shake;
+            }
             main.transform.position = next;
+
+            if (effectOverlay != null && effectOverlay.gameObject.activeSelf)
+            {
+                float h = main.orthographicSize * 2f;
+                float w = h * main.aspect;
+                effectOverlay.transform.localScale = new Vector3(w + 2f, h + 2f, 1f);
+                Vector3 p = main.transform.position;
+                effectOverlay.transform.position = new Vector3(p.x, p.y, -0.5f);
+            }
         }
     }
 }
