@@ -1103,6 +1103,7 @@ namespace CatchTheTroublemaker
         private void BotUseFreezeRay(Player bot, long now)
         {
             if (!bot.hasFreezeRay || bot.eliminated || now < bot.frozenUntil || now < bot.respawnAt) return;
+            if (bot.team == "parents" && !ParentsActive(bot.family)) return;
             string wantedTeam = bot.team == "parents" ? "troublemakers" : "parents";
             Player best = null;
             float bestDist = float.PositiveInfinity;
@@ -1128,6 +1129,13 @@ namespace CatchTheTroublemaker
         {
             Player p = Find(id);
             if (p == null || p.eliminated || now < p.respawnAt) return;
+            if (p.team == "parents" && !ParentsActive(p.family))
+            {
+                p.intentX = p.intentY = 0f;
+                p.sprintHeld = false;
+                p.useHeld = false;
+                return;
+            }
             if (now < p.frozenUntil)
             {
                 p.intentX = p.intentY = 0f;
@@ -1305,6 +1313,7 @@ namespace CatchTheTroublemaker
                 Player child = null;
                 foreach (Player q in players)
                     if (q.team == "troublemakers" && q.family == p.family && !q.eliminated) { child = q; break; }
+                if (child == null) { p.intentX = 0f; p.intentY = 0f; return; }
                 if (child != null)
                 {
                     float dist = Dist(child.x, child.y, p.x, p.y);
@@ -1398,6 +1407,17 @@ namespace CatchTheTroublemaker
 
             foreach (Player p in players)
             {
+                // Once a family's troublemaker is out, that family's parents stop acting
+                // and remain static until match end (they can still be killed by Chucky).
+                if (p.team == "parents" && !ParentsActive(p.family))
+                {
+                    p.intentX = 0f;
+                    p.intentY = 0f;
+                    p.sprintHeld = false;
+                    p.useHeld = false;
+                    continue;
+                }
+
                 if (p.isBot) Think(p, now);
                 if (p.eliminated || now < p.respawnAt || now < p.frozenUntil) continue;
                 float mult = now < p.sprintUntil
@@ -1415,6 +1435,7 @@ namespace CatchTheTroublemaker
                 foreach (Player p in players)
                 {
                     if (p.eliminated || now < p.respawnAt || now < p.frozenUntil) continue;
+                    if (p.team == "parents" && !ParentsActive(p.family)) continue;
                     if (Dist(freezeRay.x, freezeRay.y, p.x, p.y) > P2PConfig.FreezeRayPickupRadius) continue;
                     PickupFreezeRay(p, now);
                     break;
@@ -1523,6 +1544,23 @@ namespace CatchTheTroublemaker
             child.slowUntil = 0L;
         }
 
+        private Player TroublemakerOfFamily(string family)
+        {
+            foreach (Player p in players)
+                if (p.team == "troublemakers" && p.family == family) return p;
+            return null;
+        }
+
+        private bool ParentsActive(string family)
+        {
+            // Parents stop acting once their own child is dead/caught out.
+            Player child = TroublemakerOfFamily(family);
+            if (child == null || child.eliminated) return false;
+            foreach (Player p in players)
+                if (p.team == "parents" && p.family == family && !p.eliminated) return true;
+            return false;
+        }
+
         private void CheckWin(long now)
         {
             Player winner = null;
@@ -1542,19 +1580,15 @@ namespace CatchTheTroublemaker
             // Event rule: if all parents of one family die, that family's troublemaker wins.
             foreach (string family in new[] { "A", "B" })
             {
+                Player child = TroublemakerOfFamily(family);
+                if (child == null || child.eliminated) continue;
                 bool anyParentAlive = false;
                 foreach (Player p in players)
                     if (p.team == "parents" && p.family == family && !p.eliminated) { anyParentAlive = true; break; }
                 if (!anyParentAlive)
                 {
-                    Player child = null;
-                    foreach (Player p in players)
-                        if (p.team == "troublemakers" && p.family == family) { child = p; break; }
-                    if (child != null)
-                    {
-                        Finish("troublemakers", child, "their parents were eliminated", now);
-                        return;
-                    }
+                    Finish("troublemakers", child, "their parents were eliminated", now);
+                    return;
                 }
             }
 
