@@ -131,6 +131,7 @@ namespace CatchTheTroublemaker
             public string id, name, role, family, team, color, shape;
             public bool isBot;
             public float x, y;
+            public float lastX, lastY;
             public float intentX, intentY;
             public bool sprintHeld;
             public long sprintUntil, sprintReadyAt;
@@ -289,6 +290,7 @@ namespace CatchTheTroublemaker
                 shape = "square",
                 isBot = human.id != null && human.id.StartsWith("bot-", StringComparison.Ordinal),
                 x = spawn.x, y = spawn.y,
+                lastX = spawn.x, lastY = spawn.y,
                 facingX = faceX / faceLen,
                 facingY = faceY / faceLen,
                 lives = team == "troublemakers" ? P2PConfig.LivesPerTroublemaker : 0,
@@ -731,7 +733,14 @@ namespace CatchTheTroublemaker
             int tr = Mathf.Clamp(Mathf.FloorToInt(to.y), 0, map.rows - 1);
             int startIdx = Index(sc, sr, map.cols);
             int targetIdx = Index(tc, tr, map.cols);
-            if (startIdx == targetIdx || map.tiles[targetIdx] == 1) return Vector2.zero;
+            if (startIdx == targetIdx)
+            {
+                float ddx = to.x - from.x;
+                float ddy = to.y - from.y;
+                if (Mathf.Abs(ddx) < 0.001f && Mathf.Abs(ddy) < 0.001f) return Vector2.zero;
+                return new Vector2(ddx, ddy);
+            }
+            if (IsWall(map, tc, tr)) return new Vector2(to.x - from.x, to.y - from.y);
 
             var prev = new int[map.cols * map.rows];
             for (int i = 0; i < prev.Length; i++) prev[i] = -1;
@@ -757,7 +766,13 @@ namespace CatchTheTroublemaker
                     queue.Add(ni);
                 }
             }
-            if (found == -1) return Vector2.zero;
+            if (found == -1)
+            {
+                float ddx = to.x - from.x;
+                float ddy = to.y - from.y;
+                if (Mathf.Abs(ddx) < 0.001f && Mathf.Abs(ddy) < 0.001f) return Vector2.zero;
+                return new Vector2(ddx, ddy);
+            }
             int step = found;
             while (prev[step] != -1 && prev[step] != startIdx) step = prev[step];
             return new Vector2((step % map.cols) - sc, (step / map.cols) - sr);
@@ -803,10 +818,59 @@ namespace CatchTheTroublemaker
             if (length < 0.001f) return;
             dx /= length;
             dy /= length;
-            float nx = p.x + dx * speed * dt;
-            float ny = p.y + dy * speed * dt;
-            if (CanStand(map, nx, p.y, P2PConfig.PlayerRadius)) p.x = nx;
-            if (CanStand(map, p.x, ny, P2PConfig.PlayerRadius)) p.y = ny;
+            float step = speed * (float)dt;
+            float nx = p.x + dx * step;
+            float ny = p.y + dy * step;
+            bool movedX = false;
+            bool movedY = false;
+
+            if (CanStand(map, nx, p.y, P2PConfig.PlayerRadius)) { p.x = nx; movedX = true; }
+            else movedY |= NudgeTowardTileCenterY(p, step);
+
+            if (CanStand(map, p.x, ny, P2PConfig.PlayerRadius)) { p.y = ny; movedY = true; }
+            else movedX |= NudgeTowardTileCenterX(p, step);
+
+            // Corner/wall slide fallback: if blocked on the intended axis, try perpendiculars
+            // so bots don't get pinned while pathing through tight turns.
+            if (!movedX && !movedY)
+            {
+                if (Mathf.Abs(dx) >= Mathf.Abs(dy))
+                {
+                    if (CanStand(map, p.x, p.y + step, P2PConfig.PlayerRadius)) p.y += step;
+                    else if (CanStand(map, p.x, p.y - step, P2PConfig.PlayerRadius)) p.y -= step;
+                    else if (CanStand(map, p.x - Mathf.Sign(dx == 0 ? 1 : dx) * step, p.y, P2PConfig.PlayerRadius)) p.x -= Mathf.Sign(dx == 0 ? 1 : dx) * step;
+                }
+                else
+                {
+                    if (CanStand(map, p.x + step, p.y, P2PConfig.PlayerRadius)) p.x += step;
+                    else if (CanStand(map, p.x - step, p.y, P2PConfig.PlayerRadius)) p.x -= step;
+                    else if (CanStand(map, p.x, p.y - Mathf.Sign(dy == 0 ? 1 : dy) * step, P2PConfig.PlayerRadius)) p.y -= Mathf.Sign(dy == 0 ? 1 : dy) * step;
+                }
+            }
+        }
+
+        private bool NudgeTowardTileCenterX(Player p, float maxStep)
+        {
+            float center = Mathf.Floor(p.x) + 0.5f;
+            float delta = center - p.x;
+            if (Mathf.Abs(delta) < 0.01f) return false;
+            float move = Mathf.Sign(delta) * Mathf.Min(maxStep, Mathf.Abs(delta));
+            float nx = p.x + move;
+            if (!CanStand(map, nx, p.y, P2PConfig.PlayerRadius)) return false;
+            p.x = nx;
+            return true;
+        }
+
+        private bool NudgeTowardTileCenterY(Player p, float maxStep)
+        {
+            float center = Mathf.Floor(p.y) + 0.5f;
+            float delta = center - p.y;
+            if (Mathf.Abs(delta) < 0.01f) return false;
+            float move = Mathf.Sign(delta) * Mathf.Min(maxStep, Mathf.Abs(delta));
+            float ny = p.y + move;
+            if (!CanStand(map, p.x, ny, P2PConfig.PlayerRadius)) return false;
+            p.y = ny;
+            return true;
         }
 
         private static float Round2(float n) => Mathf.Round(n * 100f) / 100f;
@@ -1203,7 +1267,9 @@ namespace CatchTheTroublemaker
         private void Think(Player p, long now)
         {
             if (now < p.nextThink || now < p.frozenUntil) return;
-            p.nextThink = now + 300 + (int)(Rand() * 180);
+            // If stuck against a corner/wall, re-plan sooner so the bot can slide/turn.
+            bool stuck = (p.intentX != 0 || p.intentY != 0) && Mathf.Abs(p.x - p.lastX) + Mathf.Abs(p.y - p.lastY) < 0.01f;
+            p.nextThink = now + (stuck ? 90 : 300 + (int)(Rand() * 180));
 
             // A bot that is near a floor pickup goes for it instead of its usual route.
             if (freezeRay != null && !p.hasFreezeRay && !p.eliminated && now >= p.respawnAt &&
